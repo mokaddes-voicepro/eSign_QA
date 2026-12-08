@@ -339,6 +339,10 @@ REG-B44|REG|Platform|Retest BUG-44 offline navigation keeps the app|Fixed → pa
 REG-B45|REG|Reports|Retest BUG-45 invites count only sent envelopes|Fixed → passes|I|reports/report-sections.spec.*BUG-45|New bug 23 Nov (observation O3).
 REG-B46|REG|Documents|Retest BUG-46 documents can be favourited|Fixed → passes|I|documents/library-actions.spec.*BUG-46|New bug 23 Nov.
 REG-B47|REG|Prepare|Retest BUG-47 contact name used for the recipient|Fixed → passes|I|documents/builder-behaviour.spec.*BUG-47|New bug 23 Nov.
+REG-B48|REG|CSRF|Retest BUG-48 foreign-Origin writes refused|Fixed → passes|I|security/security.spec.*BUG-48|New bug 8 Dec.
+REG-B49|REG|App|Retest BUG-49 API schema not public|Fixed → passes|I|security/security.spec.*BUG-49|New bug 8 Dec.
+REG-B50|REG|Transport|Retest BUG-50 signer API headers|Fixed → passes|I|security/envelope-security.spec.*BUG-50|New bug 8 Dec.
+REG-B51|REG|CSRF|Retest BUG-51 logout CSRF|Fixed → passes|I|security/session.spec.*BUG-51|New bug 8 Dec.
 REG-B19|REG|Platform|Retest BUG-19 label-in-name on shell controls|Fixed → passes|I|a11y/accessibility.*BUG-19|New bug this cycle.
 REG-B20|REG|Platform|Retest BUG-20 reflow at 320 px|Fixed → passes|I|a11y/accessibility.*BUG-20|New bug this cycle.
 REG-B21|REG|Auth|Retest BUG-21 password meter labels|Fixed → passes|I|auth/auth-validation.*BUG-21|New bug this cycle.
@@ -365,11 +369,44 @@ SEC-017|SEC|API|HTTP TRACE refused|405/4xx; no echo|I|api/api-contract.*API-009|
 SEC-018|SEC|Session|Session loss redirects with next= (NF-008)|/login?next=|I|security/session.spec.*SESS-001|New.
 SEC-019|SEC|Session|Forged session cookie rejected|Redirect; API not 200|I|security/session.spec.*SESS-002|New.
 SEC-020|SEC|Access|Role-based access (member vs admin)|Members cannot reach admin pages|B||Free plan has 1 seat — no second role to test with.
-SEC-021|SEC|Auth|Brute-force / rate limiting on login|Lockout or throttling after N failures|B||Would lock the shared production account — needs a disposable account/staging.
+SEC-021|SEC|Auth|Brute-force / rate limiting on login|Throttling after N failures, generic message|I|security/rate-limits.spec.*SEC-021|New 8 Dec: 429 after 10 failures per account, tested with a made-up address so the shared account is never locked.
 SEC-022|SEC|Session|Concurrent session policy (single active session)|New sign-in supersedes old|I|flows/guest.flow.*SEC-022|Upgraded 23 Nov: a fresh sign-in sends the old session to /login?reason=superseded and its cookie no longer authenticates the API (chromium-account).
-SEC-023|SEC|Data|No secrets in UI/logs/artifacts (NF-011)|Secret shown once; not in git|M||Needs a live API key; repo history contains the old password (TEST_PLAN §16.1).
+SEC-023|SEC|Data|No secrets in UI/logs/artifacts (NF-011)|No session/token/secret in URLs, storage, console, logs; keys masked|I|security/security.spec.*SEC-03[5-8]|New 8 Dec: SEC-035 (URLs, third parties, storage, console), SEC-036 (cookies), SEC-037 (activity log), SEC-038 (API keys masked). CI uploads no artifacts and redacts its log (R7/R14). Repo history still holds the old password (§16.1).
 SEC-024|SEC|App|Dependency / penetration test (OWASP ZAP, SCA)|No high findings|B||Out of scope without authorization; recommend ZAP baseline on staging.
 SEC-025|SEC|Injection|Stored XSS in contact/folder names|Rendered as text|I|flows/contacts.flow.*SEC-025|Contact name with an onerror payload: shown as text on list and detail; no script, no <img>. Folder names not yet.
+SEC-026|SEC|Tokens|Guessed/altered secret links reveal nothing (sign, reset, verify, invite, embed)|Refused; no data; no form|I|security/security.spec.*SEC-026|New 8 Dec.
+SEC-027|SEC|API|CORS grants no foreign origin|No ACAO/ACAC for evil origin|I|security/security.spec.*SEC-027|New 8 Dec.
+SEC-028|SEC|CSRF|Cross-site simple requests (form/text bodies) cannot write|4xx; nothing changed|I|security/security.spec.*SEC-028|New 8 Dec.
+SEC-029|SEC|CSRF|Writes with a foreign Origin refused|403|I|security/security.spec.*SEC-029|New 8 Dec. Fails: BUG-48 (defence in depth).
+SEC-030|SEC|Data|Signed-in pages, API and PDF downloads not cacheable|no-store; attachment; nosniff|I|security/security.spec.*SEC-030|New 8 Dec.
+SEC-031|SEC|App|No source maps or secret keys in shipped JS|No .map, no sourceMappingURL, no key patterns|I|security/security.spec.*SEC-031|New 8 Dec.
+SEC-032|SEC|App|Backend API schema / Swagger not public|No anonymous openapi.json or /api/docs|I|security/security.spec.*SEC-032|New 8 Dec. Fails: BUG-49.
+SEC-033|SEC|App|Source, config and VCS files not served|.env, .git, configs refused|I|security/security.spec.*SEC-033|New 8 Dec.
+SEC-034|SEC|Access|Workspace admin cannot reach platform-admin/partner/impersonation APIs|403/404|I|security/security.spec.*SEC-034|New 8 Dec.
+SEC-035|SEC|Data|No session, e-mail or secret leaks to URLs, third parties, web storage, console|None found|I|security/security.spec.*SEC-035|New 8 Dec.
+SEC-036|SEC|Session|Session/device cookie lifetime bounded, HttpOnly + Secure|≤ 30 d / ≤ 90 d|I|security/security.spec.*SEC-036|New 8 Dec.
+SEC-037|SEC|Data|Activity log tenant-scoped, holds no tokens/credentials|Own org only|I|security/security.spec.*SEC-037|New 8 Dec.
+SEC-038|SEC|Data|API keys listed masked only|Masked; no full key|I|security/security.spec.*SEC-038|New 8 Dec.
+SEC-039|SEC|Access|Mass assignment: privilege fields not settable via PATCH /me|Unchanged|I|security/security.spec.*SEC-039|New 8 Dec (@data, no-op write).
+SEC-040|SEC|Auth|Password-reset requests throttled; answers neutral|429 after 5|I|security/rate-limits.spec.*SEC-040|New 8 Dec. Limited per client IP.
+SEC-041|SEC|Upload|Non-document uploads refused or stored only as a safe PDF|4xx or script-free PDF download|I|security/envelope-security.spec.*SEC-041|New 8 Dec (@data).
+SEC-042|SEC|Auth|Server enforces the sign-up password policy (12+, classes)|Weak password refused by the API|M||Proving it would create a workspace; server message says "at least 8 characters" while the page asks for 12+ (TEST_CASES §17.1).
+TOK-001|SEC|Tokens|Signing tokens long, URL-safe, unique|≥ 43 chars; all distinct|I|security/envelope-security.spec.*TOK-001|New 8 Dec (@data, real envelope).
+TOK-002|SEC|Tokens|Sender API, audit trail, log never return a token|Not present|I|security/envelope-security.spec.*TOK-002|New 8 Dec.
+TOK-003|SEC|Tokens|A link shows only its own signer's data; cannot write others' fields|Isolation|I|security/envelope-security.spec.*TOK-003|New 8 Dec.
+TOK-004|SEC|Tokens|A signing token is not a login|No app page or sender API|I|security/envelope-security.spec.*TOK-004|New 8 Dec.
+TOK-005|SEC|Tokens|Signing page keeps the token private|no-store; not frameable; nothing to third parties or storage|I|security/envelope-security.spec.*TOK-005|New 8 Dec.
+TOK-006|SEC|Tokens|Re-issuing a link revokes the previous one|403 revoked|I|security/envelope-security.spec.*TOK-006|New 8 Dec.
+TOK-007|SEC|Tokens|OTP link: nothing before OTP; locks after wrong codes|403; 429 after 5|I|security/envelope-security.spec.*TOK-007|New 8 Dec.
+TOK-008|SEC|Tokens|A completed link cannot change the envelope|4xx|I|security/envelope-security.spec.*TOK-008|New 8 Dec.
+TOK-009|SEC|Tokens|Voiding revokes every outstanding link|403/404/410|I|security/envelope-security.spec.*TOK-009|New 8 Dec.
+TOK-010|SEC|Injection|Stored XSS in envelope title and signer name|Rendered as text (signing page, library)|I|security/envelope-security.spec.*TOK-010|New 8 Dec.
+TOK-011|SEC|Transport|Signer API sends no-store and security headers|no-store; nosniff; HSTS|I|security/envelope-security.spec.*TOK-011|New 8 Dec. Fails: BUG-50.
+TOK-012|SEC|Tokens|Real reset / verify / invite token: single use and expiry|Second use refused; expired refused|M||Needs a mailbox reader; using a reset link changes the shared account's password.
+SESS-004|SEC|Session|Sign-in replaces a planted session id; no tokens to the page|New id; planted id invalid|I|security/session.spec.*SESS-004|New 8 Dec.
+SESS-005|SEC|CSRF|A cross-site link cannot sign the user out|Session kept|I|security/session.spec.*SESS-005|New 8 Dec.
+SESS-006|SEC|Session|Tampered session cookie (claims, alg none, edited JWT) not trusted|Rejected or ignored|I|security/session.spec.*SESS-006|New 8 Dec.
+SESS-007|SEC|CSRF|A cross-site form cannot sign the user out|Session kept|I|security/session.spec.*SESS-007|New 8 Dec. Fails: BUG-51.
 PERF-001|PERF|Public|Guest page load budgets (/, /login, /pricing)|TTFB ≤ 1.5 s, DCL ≤ 3 s, load ≤ 5 s|I|performance/performance.spec.*PERF-001|New (NF-012). Fails: BUG-24.
 PERF-002|PERF|App|Signed-in page load budgets (5 modules)|Same budgets|I|performance/performance.spec.*PERF-002|New (NF-012). Fails: BUG-24.
 PERF-003|PERF|API|API read latency p95 ≤ 1.5 s|5 samples per endpoint|I|performance/performance.spec.*PERF-003|New.

@@ -354,6 +354,34 @@ export const KNOWN_BUGS = {
     expected: 'Picking a contact fills both the e-mail and the contact\'s name',
     caseId: 'PREP-017',
   },
+  BUG48: {
+    id: 'BUG-48',
+    severity: 'S4',
+    summary: 'The API accepts state-changing requests sent with a foreign Origin header (e.g. PUT /api/proxy/me/appearance from https://evil.example.com answers 200); CSRF protection rests on SameSite=Lax and JSON-only bodies alone',
+    expected: 'Writes whose Origin (or Sec-Fetch-Site: cross-site) is not this site are refused with 403, as defence in depth',
+    caseId: 'SEC-029',
+  },
+  BUG49: {
+    id: 'BUG-49',
+    severity: 'S3',
+    summary: 'The backend API description is public: anonymous GET /api/openapi.json returns the full OpenAPI spec (567 KB, incl. /api/saas/* admin, partner and impersonation routes) and /api/docs serves Swagger UI',
+    expected: 'API docs and schema are not served to anonymous visitors in production (or only a curated public /api/v1 subset)',
+    caseId: 'SEC-032',
+  },
+  BUG50: {
+    id: 'BUG-50',
+    severity: 'S4',
+    summary: "Responses served straight from the backend (/api/sign/{token}, /api/sign/{token}/pdf, /api/docs, /api/openapi.json) carry no security headers: no Cache-Control, X-Content-Type-Options, HSTS, CSP or frame protection — a signer's contract PDF can stay in a shared computer's browser cache",
+    expected: 'The same headers as the app (Cache-Control: no-store, nosniff, HSTS, frame-ancestors/X-Frame-Options) on every backend response',
+    caseId: 'TOK-011',
+  },
+  BUG51: {
+    id: 'BUG-51',
+    severity: 'S4',
+    summary: 'Logout CSRF: a form on any other website that POSTs to /api/auth/logout signs the visitor out (the browser drops its sf_session cookie)',
+    expected: 'Cross-site requests cannot end a session: logout checks Origin/Sec-Fetch-Site (or needs a CSRF token) and only then clears the cookie',
+    caseId: 'SESS-007',
+  },
 } as const satisfies Record<string, KnownBug>;
 
 /** Fixed folder used by the duplicate-name check, so runs do not create a new name each time. */

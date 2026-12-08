@@ -255,14 +255,14 @@ mid-run. Resume after a fresh session is saved and data is cleaned; re-run `@smo
 | R4 | Copy/selector drift through rapid releases | High | Medium | Role/name locators first, scoped locators, one place per page object |
 | R5 | Test data pollution (folders, contacts, drafts) | High | Low | Unique names, documented cleanup, read-only assertions where possible |
 | R6 | Stripe/payment UI changes or real charges | Low | High | Dialog-only assertions; never confirm a paid plan without approval |
-| R7 | API keys/secret leakage in logs or reports | Low | High | No automated key creation; redact secrets; artifacts private |
+| R7 | API keys/secret leakage in logs or reports | Low | High | No automated key creation. **CI uploads no artifacts** and pipes test output through `scripts/redact-stream.mjs` (cookies, signing/reset tokens, JWTs, API keys), because Actions logs of the public repos are public and Playwright prints request cookies on API timeouts (8 Dec 2026) |
 | R8 | Parallel workers sharing one account state | Medium | Low | Workers ≤ 2 on CI; avoid mutating shared settings |
 | R9 | Cross-browser timing differences | Medium | Low | Dedicated projects; Chromium gates smoke, others nightly |
 | R10 | Session expiry mid-run | **High** | **High** | `sf_session` lives ~12 h, so the `AUTH_STORAGE_STATE_B64` secret is stale before the next nightly run. Configure `GMAIL_USER` + `GMAIL_APP_PASSWORD` so CI can log in with OTP, or refresh the secret before each run |
 | R11 | Backend timeouts under parallel load | Medium | Medium | Pages show "Can't reach the eSignPro API"; `BasePage.goto()` reloads once, failures beyond that are logged as defects (FEATURES O1) |
 | R12 | Monthly quota already exhausted (6/6 until 13 Dec 2026) | High | High | Upload, send and golden-path cases are blocked; reset quota, start an Enterprise trial, or use a fresh workspace |
 | R13 | Live-site writes from automation | High | Low | 21+ folders and 8+ contacts accumulated. Every write test is tagged `@data` and **CI excludes `@data`** (`--grep-invert @data`); run them locally |
-| R14 | **Public repository** exposes test-run artifacts | High | High | Reports, videos and traces show the signed-in workspace, and traces include request cookies. Artifact retention cut to 7 days. **Decision needed:** make the repo private, or disable trace/video on CI |
+| R14 | **Public repository** exposes test-run artifacts | High | High | Reports, videos and traces show the signed-in workspace, and traces include request cookies. **Resolved 8 Dec 2026: CI uploads no artifacts**; the job summary lists totals and failing test titles (`scripts/ci-summary.mjs`). Reproduce failures locally for traces. The password once committed to `docs/TEST_CASES.md` (13–16 Nov) remains in public history: rotate it |
 | R15 | Shared-draft mutation by builder/flow/bug tests | Medium | Medium | Every change is reverted in `finally` (placeholder, favourites, name, placed field). All draft specs run in the `chromium-builder` project with `workers: 1`, so they never race each other (seen on 16 Nov: a 2-worker run let a flow delete a field another spec was clicking) |
 | R16 | Template clean-up impossible while BUG-10 is open | High | Low | Fixed template name caps pollution at 2 templates; delete them once BUG-10 is fixed |
 | R17 | **Single active session per account** (FEATURES O12) | High | High | Any sign-in during a run (UF-05, `auth:save`, a teammate, a second CI job) signs out the shared session and every later test lands on `/login?reason=superseded`. `BasePage.goto()` now fails fast with a clear message. UF-05 is opt-in (`RUN_LOGIN_FLOW=true`, run alone). CI keeps `concurrency` per ref; never run two suites against the account at once. A dedicated CI account would remove the risk |
@@ -287,15 +287,15 @@ trace, video and screenshot; bug report links the test case ID and artifact path
 - Coverage: automated vs manual cases per module (see `TEST_CASES.md` "A/M" column).
 - Defects: count by severity, age, module; escape rate.
 - Quality gates: smoke green on PR, full green nightly, zero P0/P1 open before release.
-- Reports: Playwright HTML + JUnit uploaded from CI; summary posted on the PR.
+- Reports: Playwright HTML + JUnit stay on the CI runner (not uploaded, R14); the job summary lists totals and failing tests.
 - **Test-health dashboard** (`reporters/dashboard-reporter.ts`): one self-contained HTML file
   written to `dashboard-report/index.html` after every run and opened in a new browser tab
   locally (`DASHBOARD_OPEN=never|always` overrides). Tabs: Overview (pass-rate ring,
   20-run trend, stats, known bugs open), Tests (search), Failures (clustered errors with
   screenshot/video/trace links), **Known bugs** (BUG id, state, severity, expected vs
   actual), **Modules** (per-module health by layer: functional / UI / flow / bug),
-  Breakdown, Slowest, Timeline. Secrets in error text are redacted. CI uploads it as the
-  `test-dashboard-chromium` artifact and writes the totals to the job summary.
+  Breakdown, Slowest, Timeline. Secrets in error text are redacted. On CI it is not uploaded
+  (R14); its totals and the failing test titles go to the job summary.
 
 ## 14. CI/CD integration
 
@@ -307,8 +307,8 @@ The GitHub Actions workflow:
    headlessly (`scripts/refresh-auth.ts`, trusted device; no OTP).
 4. Runs smoke (`@smoke`, excluding `@data`/`@bug`) on PRs and the full suite on
    `main`/nightly, excluding `@data`. Known-bug tests run with `KNOWN_BUGS=expect-fail`.
-5. Uploads `test-dashboard`, `playwright-report` and `test-results` artifacts (7-day retention, R14).
-6. Writes pass/fail/flaky/skipped, pass rate and known bugs reproduced to the job summary.
+5. Uploads **no artifacts** (R14) and pipes the test output through `scripts/redact-stream.mjs` (R7).
+6. Writes pass/fail/flaky/skipped, pass rate and the failing test titles to the job summary (`scripts/ci-summary.mjs`).
 7. Fails the job on any unexpected result: a new failure, **or a known bug that no longer
    reproduces** (time to promote its test).
 
@@ -360,7 +360,7 @@ signing, payments) is blocked until the quota is reset and CI authentication is 
 | New findings from the UI layer | ✅ tracked | BUG-15 (form error grey), BUG-16 (intermittent React hydration error, recorded as annotation), BUG-17 (blank contact name silently ignored), BUG-18 (webhook URL validation). Constraints: single active session (R17), debounced autosave (R18) |
 | Test design | ✅ | `TEST_CASES.md`: 204 cases (14 new, stray rows fixed). `USER_FLOWS.md`: 50 flows |
 | UI layer | ✅ | 14 module UI specs (≈ 180 checks) |
-| Reporting | ✅ | Dashboard reporter with Known bugs and Modules tabs; opens after local runs; CI artifact + job summary |
+| Reporting | ✅ | Dashboard reporter with Known bugs and Modules tabs; opens after local runs; CI job summary (no artifacts) |
 | Auth for CI | ✅ improved | `auth:refresh` re-signs in without OTP using the trusted-device cookie (R10) |
 | Repository hygiene | ⚠️ action needed | The test-account password appeared in `TEST_CASES.md` (AUTH-005) and the account e-mail in four tracked files of this **public** repo. Removed from the working tree; still in git history. **Rotate the password**; optionally purge history. `.gitignore` extended (`.env.*`, `dashboard-report/`, scratch files) |
 | Payment config | ⚠️ open | `.env` `CARD_NUMBER` is 18 digits; `.env.example` now documents the 16-digit Stripe test card |

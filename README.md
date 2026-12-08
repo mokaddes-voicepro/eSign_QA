@@ -227,12 +227,14 @@ base64 -w0 auth/storageState.json
 
 The workflow restores the file to `auth/storageState.json`, refreshes it
 (`scripts/refresh-auth.ts`), runs `npm ci`, `npx playwright install --with-deps chromium`,
-type-checks, executes the appropriate suite, and uploads `dashboard-report/`,
-`playwright-report/` and `test-results/` as artifacts for 7 days. The job summary shows the
-totals and how many known bugs still reproduce.
+type-checks and executes the appropriate suite. **It uploads no artifacts**: the job summary
+(`scripts/ci-summary.mjs`) shows the totals, the known bugs still reproducing and the title of
+every failed test. Re-run a failed test locally to get its trace, video and screenshot.
 
-> **The repository is public.** Reports, videos and traces show the signed-in workspace,
-> and traces contain session cookies. Keep artifact retention short, or make the repo private.
+> **The repository is public**, and so are its Actions logs. Reports, videos and traces show
+> the signed-in workspace and traces carry the session cookie, so none are uploaded; test
+> output is piped through `scripts/redact-stream.mjs`, which masks cookies, signing/reset
+> tokens, JWTs and API keys (Playwright prints request headers when an API call times out).
 
 ## 8. Commands
 
@@ -257,7 +259,8 @@ totals and how many known bugs still reproduce.
 | `npm run report` | Open the HTML report. |
 | `npm run report:dashboard` | Open the test-health dashboard. |
 | `npm run report:archive -- <label>` | Copy the last run's `playwright-report/`, `test-results/` and `dashboard-report/` to `reports-archive/<run date>_<label>/` **before** the next run overwrites them. |
-| `npm run test:api` · `test:security` · `test:a11y` · `test:compat` | Category suites added 17 Nov 2026 (`@api`, `@security`, `@a11y`, `@compat`). |
+| `npm run test:api` · `test:security` · `test:a11y` · `test:compat` | Category suites added 17 Nov 2026 (`@api`, `@security`, `@a11y`, `@compat`). `test:security` runs the read-only security checks in `chromium`. |
+| `npm run test:security:account` | Security checks that write or sign in (`chromium-account`): a real envelope's signing links (TOK-001…011, one signature request), uploads, throttling, session fixation/CSRF. Run after the main suite; the session-restore teardown signs back in. |
 | `npm run test:perf` | Page-load and API budgets in the quiet serial project (never alongside the parallel suite). |
 | `npm run test:cross-browser` | `@smoke` on Firefox, WebKit and Pixel 7. |
 | `npm run qa:reports` | Rebuild `qa-reports/` by hand. Normally automatic: after every run `reporters/qa-reports-reporter.ts` archives the run to `reports-archive/<date>_auto/` and regenerates the workbooks and `QA_Summary.md` with the current date (`python -m pip install openpyxl` once). |

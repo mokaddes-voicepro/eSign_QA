@@ -50,6 +50,11 @@ const ACCOUNT_SPECS = [
   /* Duplicates the newest draft (the copy briefly becomes the most recent draft). */
   '**/flows/library-lifecycle.flow.spec.ts',
   '**/security/session.spec.ts',
+  /* Sends a real envelope (one signature request) and voids/deletes it; creates an upload draft. */
+  '**/security/envelope-security.spec.ts',
+  /* Trips the login and password-reset throttles. Reset is limited per client IP, so for a
+     while afterwards SEC-015 gets the (equally neutral) "Too many requests" answer. */
+  '**/security/rate-limits.spec.ts',
 ];
 const SETUP = '**/setup/**';
 

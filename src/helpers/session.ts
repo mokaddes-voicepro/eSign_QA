@@ -32,6 +32,10 @@ export async function refreshSession(): Promise<RefreshResult> {
       return { code: 0, message: 'Session still valid.' };
     }
 
+    /* Sign in on a freshly loaded /login: the redirected page can still be mid-navigation
+       (its body hidden), which made waitForReady fail on 8 Dec 2026. */
+    await page.goto('/login', { waitUntil: 'domcontentloaded' });
+    await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined);
     const login = new LoginPage(page);
     await login.waitForReady();
     await login.login(env.user.email, env.user.password);

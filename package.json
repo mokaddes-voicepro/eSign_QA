@@ -14,6 +14,7 @@
     "test:bugs": "playwright test --grep @bug",
     "test:api": "playwright test --project=chromium --grep @api",
     "test:security": "playwright test --project=chromium --grep @security",
+    "test:security:account": "playwright test --project=chromium-account tests/security",
     "test:a11y": "playwright test --project=chromium --grep @a11y",
     "test:perf": "playwright test --project=chromium-account tests/performance",
     "test:edge": "node -e \"process.exitCode=require('child_process').spawnSync('npx playwright test --project=edge --grep @smoke --workers=2',{stdio:'inherit',shell:true,env:{...process.env,PW_EDGE:'1'}}).status\"",

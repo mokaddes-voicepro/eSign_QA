@@ -363,7 +363,10 @@ unless stated. The full scenario list with execution status is in
 | API-001…010 | Integration / API | `tests/api/api-contract.spec.ts` | `/api/proxy/*` contracts: types, tenant isolation, 404/4xx (no 5xx, no stack traces), quota arithmetic, content types, TRACE refused |
 | INT-001…006 | Integration | `tests/integration/data-consistency.spec.ts` | UI figures equal API figures: library count/titles, contact & group counts, plan-usage %, developer meter, profile |
 | SEC-001…016 | Security | `tests/security/security.spec.ts` | HTTPS redirect, security headers, server-version disclosure, cookie flags, anonymous API denial, guest deep links, IDOR, no secrets in payloads, reflected XSS, open redirect, account enumeration (login + reset), password autocomplete, SQL meta-characters |
-| SESS-001…003 | Security | `tests/security/session.spec.ts` | Session loss → login with `next` (NF-008), forged cookie rejected, sign-out revokes the session server-side (AUTH-019, **opt-in `RUN_SIGNOUT=true`, run alone, then `npm run auth:refresh`**) |
+| SESS-001…007 | Security | `tests/security/session.spec.ts` (`chromium-account`) | Session loss → login with `next` (NF-008); forged cookie rejected; sign-out revokes the session server-side (AUTH-019); **SESS-004** sign-in replaces a planted session id and returns no access/refresh/device token to the page; **SESS-005** a cross-site GET link cannot sign the user out; **SESS-006** a tampered cookie (raised user claims, `alg: none` JWT, edited JWT claims) neither authenticates nor raises privileges; **SESS-007** cross-site POST logout (BUG-51) |
+| SEC-026…039 | Security | `tests/security/security.spec.ts` | Added 8 Dec 2026, read-only unless noted. **SEC-026** guessed/altered `/sign/`, `/reset-password/`, `/verify-email/`, `/accept-invite/`, `/embed/` tokens reveal nothing (page + `/api/sign/*` + reset API); **SEC-027** CORS grants no foreign origin; **SEC-028** cross-site form / text-plain bodies cannot write; **SEC-029** foreign-Origin JSON writes refused (BUG-48; no-op write); **SEC-030** API, app pages and PDF downloads are `no-store`, PDFs are `attachment` + `nosniff`; **SEC-031** no source maps, no secret keys in shipped JS; **SEC-032** API schema/Swagger not public (BUG-49); **SEC-033** `.env`, `.git`, configs not served; **SEC-034** workspace admin cannot reach `/api/saas/*`, partner or impersonation APIs; **SEC-035** no session value, e-mail or secret in URLs, third-party requests, web storage or console; **SEC-036** session cookie ≤ 30 days, device cookie ≤ 90 days, both HttpOnly + Secure; **SEC-037** activity log tenant-scoped, no tokens or credentials; **SEC-038** API keys listed masked only; **SEC-039** (`@data`, no-op write) role / platform-admin / partner flags cannot be set via `PATCH /me` |
+| TOK-001…011, SEC-041 | Security | `tests/security/envelope-security.spec.ts` (`chromium-account`, `@data`) | Sends ONE real envelope (3 signers on +aliases of the account's own mailbox; one signature request) and deletes it afterwards. **TOK-001** tokens ≥ 43 URL-safe chars, unique; **TOK-002** sender API, audit trail and log never return a token; **TOK-003** a link shows only its own signer's data and cannot write another signer's field; **TOK-004** a token is not a login; **TOK-005** signing page: `no-store`, not frameable, token never sent to third parties (URL, body, Referer) or stored client-side; **TOK-006** re-issuing revokes the old link; **TOK-007** OTP link: no PDF / writes before OTP, locks after 5 wrong codes; **TOK-008** a completed link cannot change anything; **TOK-009** void revokes every link; **TOK-010** stored XSS in title and signer name renders as text (signing page + library); **TOK-011** signer API security headers (BUG-50). **SEC-041** HTML / SVG / disguised / executable uploads are refused or stored only as a script-free PDF download |
+| SEC-021, SEC-040 | Security | `tests/security/rate-limits.spec.ts` (`chromium-account`) | Sign-in throttled after 10 failures (429, generic message) and password reset after 5 requests — with made-up `@example.com` addresses only, so the real account is never locked. Reset is throttled **per client IP**: SEC-015 accepts the (equally neutral) throttle answer |
 | PERF-001…005 | Performance | `tests/performance/performance.spec.ts` | Page-load budgets (TTFB ≤ 1.5 s, DCL ≤ 3 s, load ≤ 5 s), API p95 ≤ 1.5 s, 10-request concurrency smoke, recovery after burst (NF-012). Not a load test |
 | A11Y-001…008 | Accessibility | `tests/a11y/accessibility.spec.ts` | axe-core WCAG 2.1 A/AA on 14 pages (critical/serious fail), Tab order, visible focus, `lang` + autocomplete, 320 px reflow, modal focus trap and focus return |
 | COMP-001…003 | Compatibility | `tests/compatibility/viewports.spec.ts` | 360 / 768 / 1024 / 1920 px layouts and navigation (complements the firefox / webkit / mobile-chrome projects) |
@@ -373,6 +376,36 @@ unless stated. The full scenario list with execution status is in
 | SUP-006, SUP-009 | Functional | `tests/support/support-search.spec.ts` | Ticket search empty state, filter combination and reset, exclusive status chips |
 
 Tags: `@api`, `@security`, `@perf`, `@a11y`, `@compat` (e.g. `npx playwright test --grep @security`).
+
+### 17.1 Security findings — 8 Dec 2026
+
+Reproduction tests for each are tagged `@bug` and registered in `src/helpers/bugs.ts`.
+
+| Bug | Sev | Summary | Case |
+|-----|-----|---------|------|
+| BUG-48 | S4 | The API accepts writes carrying a foreign `Origin` (no Origin / `Sec-Fetch-Site` check). Not exploitable today: SameSite=Lax cookies, JSON-only bodies (form/text bodies → 422) and a CORS policy that grants no foreign origin block real CSRF; this is defence in depth | SEC-029 |
+| BUG-49 | S3 | Anonymous `GET /api/openapi.json` returns the full backend schema (567 KB, incl. `/api/saas/*` admin, partner and impersonation routes) and `/api/docs` serves Swagger UI | SEC-032 |
+| BUG-50 | S4 | Backend-direct responses (`/api/sign/*`, `/api/docs`, `/api/openapi.json`) carry no security headers: no `Cache-Control`, `nosniff`, HSTS or frame protection; the signer's contract PDF is cacheable | TOK-011 |
+| BUG-51 | S4 | Logout CSRF: a form on another site that POSTs to `/api/auth/logout` makes the browser drop its session cookie | SESS-007 |
+
+Verified secure on 8 Dec 2026 (now regression-tested): re-issued, voided and completed signing
+links are dead; OTP-protected links reveal no PDF and lock after 5 wrong codes; signers never
+see each other's data; tokens never reach Stripe (URL, body or Referer); sign-in and reset
+throttling; tampered/`alg: none` session cookies rejected; no privilege escalation via
+`PATCH /me` or platform-admin routes; no source maps or secrets in the JS bundles.
+
+Not automated (and why):
+
+- **Password policy enforced by the server.** The sign-up page asks for 12+ characters with a
+  number, capital and symbol, but the server's own message is "at least 8 characters". Proving
+  that the server accepts a weaker password would create a real workspace, so it is not
+  automated; `AUTH-025…032` cover the page, and the observation is recorded here.
+- **Reset / e-mail-verification / invitation links with a real token** (single use, expiry):
+  they need a mailbox reader (Gmail IMAP is not configured) and using a reset link changes the
+  shared account's password. Only made-up tokens are tested (SEC-026).
+- **Cross-tenant IDOR with a real second tenant and member-vs-admin roles** (SEC-020): the
+  workspace has one seat and the suite does not create accounts.
+- **Uploading an avatar with active content**: it would change the shared profile picture.
 
 ---
 

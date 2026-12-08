@@ -100,59 +100,28 @@ jobs:
 
       - name: Smoke suite (pull requests)
         if: github.event_name == 'pull_request'
-        run: npx playwright test --project=chromium --project=chromium-builder --grep @smoke --grep-invert "@data|@bug"
+        run: |
+          set -o pipefail
+          npx playwright test --project=chromium --project=chromium-builder --grep @smoke --grep-invert "@data|@bug" 2>&1 | node scripts/redact-stream.mjs
 
       # Functional + UI + flows + known-bug checks. @data cases write to the live
       # workspace (folders, contacts, templates) and stay local/manual (TEST_PLAN R13).
       - name: Full suite (main, nightly, manual)
         if: github.event_name != 'pull_request'
-        run: npx playwright test --project=chromium --project=chromium-builder --grep-invert "@data|@perf"
+        run: |
+          set -o pipefail
+          npx playwright test --project=chromium --project=chromium-builder --grep-invert "@data|@perf" 2>&1 | node scripts/redact-stream.mjs
 
-      # Artifacts show the signed-in workspace and traces carry session cookies.
-      # The repository is public, so keep retention short (see TEST_PLAN §14).
-      - name: Upload HTML report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-report-chromium
-          path: playwright-report/
-          retention-days: 7
-          if-no-files-found: ignore
-
-      - name: Upload test dashboard
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-dashboard-chromium
-          path: dashboard-report/
-          retention-days: 7
-          if-no-files-found: ignore
-
-      - name: Upload test results (JUnit, traces, video, screenshots)
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-results-chromium
-          path: test-results/
-          retention-days: 7
-          if-no-files-found: ignore
-
+      # Test output is piped through scripts/redact-stream.mjs: the Actions log of a public repo
+      # is public, and Playwright prints request headers (cookies) when an API call times out.
+      # NO artifacts are uploaded (TEST_PLAN R7). Both repositories are public, so any signed-in
+      # GitHub user could download them, and they hold the live session: traces record every
+      # request's cookies (sf_session + the trusted-device cookie that skips the e-mail OTP), and
+      # the HTML report and dashboard copy those traces, videos and screenshots of the workspace.
+      # The job summary lists totals and failing test titles instead; reproduce failures locally.
       - name: Job summary
         if: always()
-        run: |
-          {
-            echo "## Playwright — Chromium"
-            echo ""
-            echo "- Trigger: \`${{ github.event_name }}\` on \`${{ github.ref_name }}\`"
-            echo "- Dashboard: \`test-dashboard-chromium\` artifact (open \`index.html\`)"
-            echo "- Report: \`playwright-report-chromium\` artifact"
-            echo "- Results: \`test-results-chromium\` artifact (JUnit + traces)"
-            if [ -f dashboard-report/last-run.json ]; then
-              # "Passed" excludes open known-bug checks that failed as expected (KNOWN_BUGS=expect-fail);
-              # they are counted under "Expected failures". Pass rate = tests that met their expectation.
-              node -e "const r=require('./dashboard-report/last-run.json');const t=r.totals;const xf=t.expectedFailures||0;console.log('');console.log('| Total | Passed | Expected failures (open bugs) | Failed | Flaky | Skipped | Pass rate |');console.log('|---:|---:|---:|---:|---:|---:|---:|');console.log('| '+[t.total,t.passed-xf,xf,t.failed,t.flaky,t.skipped,(r.passRate*100).toFixed(1)+'%'].join(' | ')+' |')"
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
+        run: node scripts/ci-summary.mjs "Playwright — Chromium (${{ github.event_name }} on ${{ github.ref_name }})" >> "$GITHUB_STEP_SUMMARY"
 
   # The test account allows ONE active session (FEATURES O12): jobs that sign in must
   # not overlap, or they sign each other out. Run after Chromium, one browser at a time.
@@ -208,22 +177,11 @@ jobs:
           }
 
       - name: Smoke suite
-        run: npx playwright test --project=${{ matrix.browser }} --grep @smoke --grep-invert "@data|@bug"
+        run: |
+          set -o pipefail
+          npx playwright test --project=${{ matrix.browser }} --grep @smoke --grep-invert "@data|@bug" 2>&1 | node scripts/redact-stream.mjs
 
-      - name: Upload report
+      # No artifacts (they carry the session cookie; see the Chromium job).
+      - name: Job summary
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-report-${{ matrix.browser }}
-          path: playwright-report/
-          retention-days: 7
-          if-no-files-found: ignore
-
-      - name: Upload results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-results-${{ matrix.browser }}
-          path: test-results/
-          retention-days: 7
-          if-no-files-found: ignore
+        run: node scripts/ci-summary.mjs "Playwright — ${{ matrix.browser }} smoke" >> "$GITHUB_STEP_SUMMARY"
