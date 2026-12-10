@@ -227,14 +227,18 @@ base64 -w0 auth/storageState.json
 
 The workflow restores the file to `auth/storageState.json`, refreshes it
 (`scripts/refresh-auth.ts`), runs `npm ci`, `npx playwright install --with-deps chromium`,
-type-checks and executes the appropriate suite. **It uploads no artifacts**: the job summary
-(`scripts/ci-summary.mjs`) shows the totals, the known bugs still reproducing and the title of
-every failed test. Re-run a failed test locally to get its trace, video and screenshot.
+type-checks and executes the appropriate suite. The job summary (`scripts/ci-summary.mjs`)
+shows the totals and the title of every failed test. Each job also uploads one artifact,
+**`report-chromium`** (or `report-firefox` / `report-webkit`), kept 7 days: the test dashboard
+with redacted error messages and a screenshot of each failure. Download it from the run page,
+unzip and open `index.html`. Re-run a failed test locally to get its trace and video.
 
-> **The repository is public**, and so are its Actions logs. Reports, videos and traces show
-> the signed-in workspace and traces carry the session cookie, so none are uploaded; test
-> output is piped through `scripts/redact-stream.mjs`, which masks cookies, signing/reset
-> tokens, JWTs and API keys (Playwright prints request headers when an API call times out).
+> **The repository is public**, and so are its Actions logs and artifacts. Traces carry the
+> session cookie, so CI records none (and no videos); the Playwright HTML report is not
+> uploaded. Test output and the dashboard go through `scripts/redact.cjs` (cookies,
+> signing/reset tokens, JWTs, API keys, the account e-mail and password), and
+> `scripts/check-report.mjs` blocks the upload if any live session value is still in the report.
+> Failure screenshots do show the test workspace (account name, document names).
 
 ## 8. Commands
 

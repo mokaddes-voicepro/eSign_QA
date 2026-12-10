@@ -88,9 +88,11 @@ export default defineConfig({
     baseURL: process.env.BASE_URL || 'https://esignpro.net',
     /* Reuse the authenticated session captured by `npm run auth:save` */
     storageState: hasAuthState ? AUTH_STATE : undefined,
-    trace: 'retain-on-failure',
+    /* CI publishes its report from public repos (scripts/check-report.mjs): no traces there,
+       because a trace records every request's cookies, and no videos. Screenshots stay. */
+    trace: process.env.CI ? 'off' : 'retain-on-failure',
     screenshot: 'only-on-failure',
-    video: 'retain-on-failure',
+    video: process.env.CI ? 'off' : 'retain-on-failure',
     actionTimeout: 15_000,
     /* The live site exceeded 30 s for domcontentloaded 11 times in one full run under
        parallel load (18 Nov 2026); 60 s keeps those from failing as "timeouts". */

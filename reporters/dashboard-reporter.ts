@@ -72,6 +72,10 @@ const stripAnsi = (s: unknown) => String(s ?? '').replace(/\u001b\[[0-9;]*m/g, '
 /* Drop trailing " @tag" tokens so titles read cleanly. */
 const stripTags = (title: string) => String(title || '').replace(/(\s+@[\w-]+)+\s*$/, '').trim();
 
+/* Shared credential rules (cookies, auth headers, signing/reset links, JWTs, API keys, and the
+   account's own e-mail/password). CI uploads this report from a public repo: see check-report.mjs. */
+const { redactDeep } = require('../scripts/redact.cjs') as { redactDeep: <T>(value: T) => T };
+
 /* Redact anything that looks like a secret before it is written into the HTML. */
 const redact = (s: string) =>
   s
@@ -223,7 +227,8 @@ export default class DashboardReporter implements Reporter {
 
     fs.rmSync(path.join(dashboardDir, 'assets'), { recursive: true, force: true });
     this.copyAttachments(tests, dashboardDir);
-    for (const t of tests) t.reportUrl = `${reportUrl}#?testId=${encodeURIComponent(t.id)}`;
+    /* CI uploads the dashboard alone (the Playwright HTML report is not redacted), so no link there. */
+    for (const t of tests) t.reportUrl = process.env.CI ? '' : `${reportUrl}#?testId=${encodeURIComponent(t.id)}`;
 
     const historyPath = path.join(dashboardDir, 'history.json');
     const history = this.readHistory(historyPath);
@@ -245,7 +250,8 @@ export default class DashboardReporter implements Reporter {
     };
     const nextHistory = [...history, summary].slice(-20);
 
-    const payload = {
+    /* Every string (errors, steps, titles) goes through the shared rules before it is written. */
+    const payload = redactDeep({
       projectName: this.projectName,
       baseUrl: process.env.BASE_URL || 'https://esignpro.net',
       runDate: runEnd.toISOString(),
@@ -268,7 +274,7 @@ export default class DashboardReporter implements Reporter {
       clusters: this.clusters(tests),
       bugsOpen,
       tests,
-    };
+    });
 
     fs.writeFileSync(this.outputFile, this.html(payload));
     fs.writeFileSync(historyPath, JSON.stringify(nextHistory, null, 2));

@@ -2,11 +2,11 @@
 /**
  * Markdown job summary for CI, printed to stdout (the workflow appends it to $GITHUB_STEP_SUMMARY).
  *
- * CI uploads no artifacts: traces, videos, screenshots and the HTML report carry the signed-in
- * workspace and the session cookie, and both repositories are public. This summary is what a
- * run leaves behind instead: totals from the dashboard and the title + file of every test that
- * failed, read from test-results/junit.xml. Failure messages are NOT printed (they can quote page
- * text, URLs or tokens); reproduce a failure locally with the printed title.
+ * Both repositories are public. CI publishes one artifact per job, the redacted dashboard with
+ * failure screenshots (no traces or videos; scripts/check-report.mjs gates the upload). This
+ * summary shows the totals from the dashboard and the title + file of every test that failed,
+ * read from test-results/junit.xml. Failure messages are NOT printed here (they can quote page
+ * text, URLs or tokens): they are in the dashboard, after redaction.
  *
  * Usage: node scripts/ci-summary.mjs "<heading>"
  */
@@ -44,5 +44,5 @@ if (fs.existsSync(junit)) {
   out.push('');
 }
 
-out.push('_No artifacts are uploaded (public repository; traces carry the session cookie). Re-run a failed test locally to get its trace._');
+out.push('_Errors and failure screenshots: download the `report-<browser>` artifact below and open `index.html`. Traces are not recorded on CI (they carry the session cookie): re-run a failed test locally for one._');
 console.log(out.join('\n'));

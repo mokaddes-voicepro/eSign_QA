@@ -114,14 +114,28 @@ jobs:
 
       # Test output is piped through scripts/redact-stream.mjs: the Actions log of a public repo
       # is public, and Playwright prints request headers (cookies) when an API call times out.
-      # NO artifacts are uploaded (TEST_PLAN R7). Both repositories are public, so any signed-in
-      # GitHub user could download them, and they hold the live session: traces record every
-      # request's cookies (sf_session + the trusted-device cookie that skips the e-mail OTP), and
-      # the HTML report and dashboard copy those traces, videos and screenshots of the workspace.
-      # The job summary lists totals and failing test titles instead; reproduce failures locally.
       - name: Job summary
         if: always()
         run: node scripts/ci-summary.mjs "Playwright — Chromium (${{ github.event_name }} on ${{ github.ref_name }})" >> "$GITHUB_STEP_SUMMARY"
+
+      # The report artifact is downloadable by any signed-in GitHub user (public repos, TEST_PLAN
+      # R7/R14), so only the redacted dashboard is published: on CI no traces (they record every
+      # request's cookies, incl. the trusted-device cookie that skips the e-mail OTP) and no videos
+      # are recorded, and the Playwright HTML report (not redacted) stays on the runner.
+      # check-report.mjs blocks the upload if any live session value or credential remains.
+      - name: Check report for secrets
+        id: report-check
+        if: always()
+        run: node scripts/check-report.mjs dashboard-report
+
+      - name: Upload report (redacted dashboard + failure screenshots)
+        if: always() && steps.report-check.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-chromium
+          path: dashboard-report/
+          retention-days: 7
+          if-no-files-found: ignore
 
   # The test account allows ONE active session (FEATURES O12): jobs that sign in must
   # not overlap, or they sign each other out. Run after Chromium, one browser at a time.
@@ -181,7 +195,21 @@ jobs:
           set -o pipefail
           npx playwright test --project=${{ matrix.browser }} --grep @smoke --grep-invert "@data|@bug" 2>&1 | node scripts/redact-stream.mjs
 
-      # No artifacts (they carry the session cookie; see the Chromium job).
       - name: Job summary
         if: always()
         run: node scripts/ci-summary.mjs "Playwright — ${{ matrix.browser }} smoke" >> "$GITHUB_STEP_SUMMARY"
+
+      # Redacted dashboard only, after the secrets check (see the Chromium job).
+      - name: Check report for secrets
+        id: report-check
+        if: always()
+        run: node scripts/check-report.mjs dashboard-report
+
+      - name: Upload report (redacted dashboard + failure screenshots)
+        if: always() && steps.report-check.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-${{ matrix.browser }}
+          path: dashboard-report/
+          retention-days: 7
+          if-no-files-found: ignore
