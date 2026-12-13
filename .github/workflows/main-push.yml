@@ -1,0 +1,141 @@
+name: Main push — test areas
+
+# Runs on every push to main. One job per test area; each job uploads its own report
+# (redacted dashboard + failure screenshots only: no traces, no videos).
+#
+# Speed: one `session` job signs in once; every area job then reuses that same session (all
+# share one account) instead of signing in itself. Two lanes then run side by side:
+#   - lane A (security, api, accessibility): never touch the shared draft envelope;
+#   - lane B (functional, flows, ui, known-bugs): their specs read/edit the shared newest draft
+#     (TEST_PLAN R15), so these areas run one after another.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# The test account allows ONE active session (TEST_PLAN R17): runs must never overlap, or they
+# sign each other out. Same group as playwright.yml, so pull-request / manual runs queue behind
+# this one (and the reverse) instead of running at the same time. Newer runs wait, never cancel.
+concurrency:
+  group: esign-test-account
+  cancel-in-progress: false
+
+env:
+  CI: 'true'
+  BASE_URL: ${{ vars.BASE_URL || 'https://esignpro.net' }}
+  ESIGN_NAME: ${{ secrets.ESIGN_NAME }}
+  ESIGN_COMPANY: ${{ secrets.ESIGN_COMPANY }}
+  ESIGN_EMAIL: ${{ secrets.ESIGN_EMAIL }}
+  ESIGN_PASSWORD: ${{ secrets.ESIGN_PASSWORD }}
+  ESIGN_COMPANY_TYPE: ${{ vars.ESIGN_COMPANY_TYPE || 'Other' }}
+  ESIGN_COMPANY_SIZE: ${{ vars.ESIGN_COMPANY_SIZE || '1–50' }}
+  AUTH_STATE_PATH: auth/storageState.json
+  KNOWN_BUGS: expect-fail
+  DASHBOARD_OPEN: never
+
+jobs:
+  session:
+    name: session
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Restore + refresh authenticated session (trusted device, no OTP)
+        env:
+          AUTH_STORAGE_STATE_B64: ${{ secrets.AUTH_STORAGE_STATE_B64 }}
+        run: |
+          mkdir -p auth
+          if [ -n "$AUTH_STORAGE_STATE_B64" ]; then
+            printf '%s' "$AUTH_STORAGE_STATE_B64" | base64 -d > auth/storageState.json
+          else
+            echo "::warning title=Missing session::AUTH_STORAGE_STATE_B64 is not set; authenticated specs will fail."
+            echo '{"cookies":[],"origins":[]}' > auth/storageState.json
+          fi
+          set +e
+          npx tsx scripts/refresh-auth.ts
+          code=$?
+          if [ "$code" = "2" ]; then
+            echo "::warning title=Session::Device no longer trusted — run 'npm run auth:save' locally and update AUTH_STORAGE_STATE_B64."
+          elif [ "$code" != "0" ]; then
+            echo "::warning title=Session::Session refresh failed (exit $code)."
+          fi
+          exit 0
+
+      # The session cookies must not be readable by others: run artifacts of a public repo can be
+      # downloaded by any signed-in GitHub user. Encrypted with a key only the secrets hold.
+      - name: Encrypt session
+        env:
+          KEY: ${{ secrets.AUTH_STORAGE_STATE_B64 || secrets.ESIGN_PASSWORD }}
+        run: |
+          mkdir -p session
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:KEY -in auth/storageState.json -out session/storageState.enc
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: session
+          path: session/
+          retention-days: 1
+
+  # Lane A — independent of the shared draft; runs in parallel with lane B.
+  independent:
+    name: ${{ matrix.area }}
+    needs: session
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - area: security
+            filter: 'tests/security/'
+          - area: api
+            filter: 'tests/api/'
+          - area: accessibility
+            filter: 'tests/a11y/'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/run-area
+        with:
+          area: ${{ matrix.area }}
+          filter: ${{ matrix.filter }}
+          session-key: ${{ secrets.AUTH_STORAGE_STATE_B64 || secrets.ESIGN_PASSWORD }}
+
+  # Lane B — shared-draft specs: one area at a time.
+  draft:
+    name: ${{ matrix.area }}
+    needs: session
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - area: functional
+            filter: 'tests/(account|auth|billing|contacts|documents|integration|navigation|overview|public|reports|signer|support)/'
+          - area: flows
+            filter: 'tests/flows/'
+          - area: ui
+            filter: 'tests/(ui|compatibility)/'
+          - area: known-bugs
+            filter: 'tests/bugs/'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/run-area
+        with:
+          area: ${{ matrix.area }}
+          filter: ${{ matrix.filter }}
+          session-key: ${{ secrets.AUTH_STORAGE_STATE_B64 || secrets.ESIGN_PASSWORD }}

@@ -66,8 +66,11 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   /* Retry on CI only */
   retries: process.env.CI ? 2 : 0,
-  /* Opt out of parallel tests on CI. */
-  workers: process.env.CI ? 2 : undefined,
+  /* 4 workers everywhere (CI and local). Every worker loads the SAME storageState (one shared
+     test account, one session cookie), so no per-worker login happens. Specs that mutate shared
+     state stay serial in their own projects (`chromium-builder`, `chromium-account`).
+     Override with --workers=N. */
+  workers: 4,
   /* 120 s: on slow days a single live-site navigation can take up to 60 s (navigationTimeout). */
   timeout: 120_000,
   expect: { timeout: 10_000 },

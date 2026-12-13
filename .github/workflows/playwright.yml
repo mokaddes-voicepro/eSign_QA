@@ -1,26 +1,22 @@
 name: Playwright tests
 
 on:
-  push:
-    branches: [main]
+  # Pushes to main are handled by .github/workflows/main-push.yml (one job per test area).
+  # The daily schedule was disabled: nothing runs nightly any more. This workflow now runs only
+  # on pull requests (smoke) and on demand (full Chromium run + Firefox/WebKit smoke).
+  # Both workflows share ONE test account with a single active session (TEST_PLAN R17).
   pull_request:
     branches: [main]
-  # The same workflow lives in two repos (mokaddes-voicepro/eSign_QA and mokaddes-arman/eSign_QA)
-  # that share ONE test account with a single active session (TEST_PLAN R17). Each repo runs
-  # only its own nightly slot (see the job `if:`), so the two never overlap:
-  #   02:00 UTC — mokaddes-voicepro/eSign_QA     04:00 UTC — mokaddes-arman/eSign_QA
-  # Pushes are made to voicepro first and to arman only after voicepro's CI has finished.
-  schedule:
-    - cron: '0 2 * * *'
-    - cron: '0 4 * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# Shared with main-push.yml: only one run at a time touches the test account (TEST_PLAN R17).
+# A waiting run is replaced by a newer one; a running one is never cancelled.
 concurrency:
-  group: playwright-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: esign-test-account
+  cancel-in-progress: false
 
 env:
   CI: 'true'
@@ -46,12 +42,7 @@ env:
 
 jobs:
   chromium:
-    name: Chromium — smoke on PR, full otherwise
-    # Scheduled runs: only the slot that belongs to this repo (see `on.schedule`).
-    if: >-
-      github.event_name != 'schedule' ||
-      (github.repository == 'mokaddes-voicepro/eSign_QA' && github.event.schedule == '0 2 * * *') ||
-      (github.repository == 'mokaddes-arman/eSign_QA' && github.event.schedule == '0 4 * * *')
+    name: Chromium — smoke on PR, full on manual run
     runs-on: ubuntu-latest
     timeout-minutes: 90
 
@@ -106,7 +97,7 @@ jobs:
 
       # Functional + UI + flows + known-bug checks. @data cases write to the live
       # workspace (folders, contacts, templates) and stay local/manual (TEST_PLAN R13).
-      - name: Full suite (main, nightly, manual)
+      - name: Full suite (manual)
         if: github.event_name != 'pull_request'
         run: |
           set -o pipefail
@@ -140,10 +131,9 @@ jobs:
   # The test account allows ONE active session (FEATURES O12): jobs that sign in must
   # not overlap, or they sign each other out. Run after Chromium, one browser at a time.
   cross-browser:
-    name: ${{ matrix.browser }} — smoke (schedule / manual)
+    name: ${{ matrix.browser }} — smoke (manual)
     needs: chromium
-    # `needs.chromium.result != 'skipped'`: not on the other repo's nightly slot.
-    if: always() && needs.chromium.result != 'skipped' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    if: always() && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:

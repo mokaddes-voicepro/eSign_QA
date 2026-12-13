@@ -17,7 +17,7 @@ import { spawnSync } from 'node:child_process';
 const steps = [
   ['Chromium (full suite)', ['playwright', 'test', '--project=chromium', '--project=chromium-builder']],
   ['Account journeys (serial) + session restore', ['playwright', 'test', '--project=chromium-account']],
-  ['Cross-browser smoke', ['playwright', 'test', '--project=firefox', '--project=webkit', '--project=mobile-chrome', '--grep', '@smoke', '--workers=2']],
+  ['Cross-browser smoke', ['playwright', 'test', '--project=firefox', '--project=webkit', '--project=mobile-chrome', '--grep', '@smoke', '--workers=4']],
 ];
 
 let failed = false;

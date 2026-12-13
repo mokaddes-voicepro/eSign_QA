@@ -1,0 +1,83 @@
+name: Run one test area
+description: >-
+  Restores the shared (encrypted) session made by the `session` job, runs the Playwright specs
+  of one area on Chromium and publishes its redacted report (dashboard + failure screenshots).
+  Run it after actions/checkout. Job-level env supplies BASE_URL, ESIGN_* and KNOWN_BUGS.
+inputs:
+  area:
+    description: Report name, e.g. functional
+    required: true
+  filter:
+    description: Playwright file filter (regex on the spec path)
+    required: true
+  session-key:
+    description: Passphrase that decrypts the session artifact
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: npm
+
+    - run: npm ci
+      shell: bash
+
+    # The browser download is cached; system dependencies are still installed each time.
+    - id: pw
+      shell: bash
+      run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+    - uses: actions/cache@v4
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+
+    - run: npx playwright install --with-deps chromium
+      shell: bash
+
+    # Every job reuses the ONE session the `session` job signed in, so nothing signs in again
+    # here (a second sign-in would end the others' session: TEST_PLAN R17).
+    - uses: actions/download-artifact@v4
+      with:
+        name: session
+        path: session
+
+    - name: Decrypt session
+      shell: bash
+      env:
+        KEY: ${{ inputs.session-key }}
+      run: |
+        mkdir -p auth
+        openssl enc -d -aes-256-cbc -pbkdf2 -pass env:KEY -in session/storageState.enc -out auth/storageState.json
+        rm -rf session
+
+    - name: Run ${{ inputs.area }} tests
+      shell: bash
+      run: |
+        set -o pipefail
+        npx playwright test --project=chromium --project=chromium-builder --grep-invert "@data|@perf" "${{ inputs.filter }}" 2>&1 | node scripts/redact-stream.mjs
+
+    - name: Job summary
+      if: always()
+      shell: bash
+      run: node scripts/ci-summary.mjs "Playwright — ${{ inputs.area }}" >> "$GITHUB_STEP_SUMMARY"
+
+    # Public repos: only the redacted dashboard + failure screenshots are published, and only
+    # after check-report.mjs finds no session value or credential in it.
+    - id: report-check
+      name: Check report for secrets
+      if: always()
+      shell: bash
+      run: node scripts/check-report.mjs dashboard-report
+
+    - name: Upload report (dashboard + screenshots)
+      if: always() && steps.report-check.outcome == 'success'
+      uses: actions/upload-artifact@v4
+      with:
+        name: report-${{ inputs.area }}
+        path: dashboard-report/
+        retention-days: 7
+        if-no-files-found: ignore
