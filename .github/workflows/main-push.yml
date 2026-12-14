@@ -5,7 +5,7 @@ name: Main push — test areas
 #
 # Speed: one `session` job signs in once; every area job then reuses that same session (all
 # share one account) instead of signing in itself. Two lanes then run side by side:
-#   - lane A (security, api, accessibility): never touch the shared draft envelope;
+#   - lane A (api, accessibility; security runs last, see below): never touch the shared draft envelope;
 #   - lane B (functional, flows, ui, known-bugs): their specs read/edit the shared newest draft
 #     (TEST_PLAN R15), so these areas run one after another.
 on:
@@ -115,8 +115,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - area: security
-            filter: 'tests/security/'
           - area: api
             filter: 'tests/api/'
           - area: accessibility
@@ -202,11 +200,29 @@ jobs:
           grep-invert: ''
           session-key: ${{ secrets.AUTH_STORAGE_STATE_B64 || secrets.ESIGN_PASSWORD }}
 
+  # Security checks run LAST. The account journeys before them end the shared session, so this job
+  # signs in again (trusted device, no OTP) before it starts.
+  security:
+    name: security
+    needs: [session, independent, draft, cross-browser, account]
+    if: ${{ always() && needs.session.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/run-area
+        with:
+          area: security
+          filter: 'tests/security/'
+          refresh-session: 'true'
+          session-key: ${{ secrets.AUTH_STORAGE_STATE_B64 || secrets.ESIGN_PASSWORD }}
+          grep-invert: ${{ !(github.event_name == 'push' || inputs.full) && '@data|@perf' || '' }}
+
   # Runs once EVERY area job has finished (pass or fail) and turns their results into the bug
   # report for developers. Status comes only from this run's reproduction tests.
   bug-report:
     name: bug report
-    needs: [session, independent, draft, cross-browser, account]
+    needs: [session, independent, draft, cross-browser, account, security]
     if: ${{ always() && needs.session.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -226,7 +242,7 @@ jobs:
 
       - name: Build bug report
         env:
-          AREAS: ${{ (github.event_name == 'push' || inputs.full) && 'security,api,accessibility,functional,flows,ui,known-bugs,cross-browser,account' || 'security,api,accessibility,functional,flows,ui,known-bugs' }}
+          AREAS: ${{ (github.event_name == 'push' || inputs.full) && 'api,accessibility,functional,flows,ui,known-bugs,cross-browser,account,security' || 'api,accessibility,functional,flows,ui,known-bugs,security' }}
         run: |
           python -I scripts/ci-bug-report.py reports bug-report --areas "$AREAS" | tee -a "$GITHUB_STEP_SUMMARY"
 

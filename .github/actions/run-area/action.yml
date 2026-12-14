@@ -22,6 +22,9 @@ inputs:
   grep-invert:
     description: Skip tests matching this. Push runs skip @data (writes to the live workspace) and @perf; the full run skips nothing.
     default: '@data|@perf'
+  refresh-session:
+    description: "'true' = sign in again (trusted device) before the tests; for a job that runs after the account journeys ended the session"
+    default: 'false'
   browsers:
     description: Extra browsers to install besides Chromium (e.g. "firefox webkit")
     default: ''
@@ -65,6 +68,12 @@ runs:
         mkdir -p auth
         openssl enc -d -aes-256-cbc -pbkdf2 -pass env:KEY -in session/storageState.enc -out auth/storageState.json
         rm -rf session
+
+    - name: Sign in again (earlier jobs ended the session)
+      if: inputs.refresh-session == 'true'
+      shell: bash
+      run: |
+        npx tsx scripts/refresh-auth.ts || { echo "::error title=Session::Could not sign in again before the security tests."; exit 1; }
 
     - name: Run ${{ inputs.area }} tests
       shell: bash
