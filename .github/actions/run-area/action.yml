@@ -13,6 +13,18 @@ inputs:
   session-key:
     description: Passphrase that decrypts the session artifact
     required: true
+  projects:
+    description: Playwright project flags
+    default: '--project=chromium --project=chromium-builder'
+  grep:
+    description: Only run tests matching this (empty = all)
+    default: ''
+  grep-invert:
+    description: Skip tests matching this. Push runs skip @data (writes to the live workspace) and @perf; the full run skips nothing.
+    default: '@data|@perf'
+  browsers:
+    description: Extra browsers to install besides Chromium (e.g. "firefox webkit")
+    default: ''
 
 runs:
   using: composite
@@ -35,7 +47,7 @@ runs:
         path: ~/.cache/ms-playwright
         key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
 
-    - run: npx playwright install --with-deps chromium
+    - run: npx playwright install --with-deps chromium ${{ inputs.browsers }}
       shell: bash
 
     # Every job reuses the ONE session the `session` job signed in, so nothing signs in again
@@ -56,9 +68,17 @@ runs:
 
     - name: Run ${{ inputs.area }} tests
       shell: bash
+      env:
+        PROJECTS: ${{ inputs.projects }}
+        GREP: ${{ inputs.grep }}
+        GREP_INVERT: ${{ inputs.grep-invert }}
+        FILTER: ${{ inputs.filter }}
       run: |
         set -o pipefail
-        npx playwright test --project=chromium --project=chromium-builder --grep-invert "@data|@perf" "${{ inputs.filter }}" 2>&1 | node scripts/redact-stream.mjs
+        args=($PROJECTS)
+        [ -n "$GREP" ] && args+=(--grep "$GREP")
+        [ -n "$GREP_INVERT" ] && args+=(--grep-invert "$GREP_INVERT")
+        npx playwright test "${args[@]}" "$FILTER" 2>&1 | node scripts/redact-stream.mjs
 
     - name: Job summary
       if: always()

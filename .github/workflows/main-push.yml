@@ -11,6 +11,14 @@ name: Main push — test areas
 on:
   push:
     branches: [main]
+  # Full run on demand: everything the push run skips, in the only safe order for one account
+  # with ONE session (TEST_PLAN R17): areas -> cross-browser smoke -> account journeys last.
+  workflow_dispatch:
+    inputs:
+      full:
+        description: 'Full run: include @data tests (write to the live workspace), cross-browser smoke and the account journeys (Stripe test-mode payments, uploads, sign-out, performance)'
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -119,6 +127,7 @@ jobs:
           area: ${{ matrix.area }}
           filter: ${{ matrix.filter }}
           session-key: ${{ secrets.AUTH_STORAGE_STATE_B64 || secrets.ESIGN_PASSWORD }}
+          grep-invert: ${{ !inputs.full && '@data|@perf' || '' }}
 
   # Lane B — shared-draft specs: one area at a time.
   draft:
@@ -146,12 +155,57 @@ jobs:
           area: ${{ matrix.area }}
           filter: ${{ matrix.filter }}
           session-key: ${{ secrets.AUTH_STORAGE_STATE_B64 || secrets.ESIGN_PASSWORD }}
+          grep-invert: ${{ !inputs.full && '@data|@perf' || '' }}
+
+  # Full run only. After the draft lane (shared draft) and before the account journeys, which end
+  # the shared session: Firefox / WebKit / Pixel 7 smoke, without writes or known-bug checks.
+  cross-browser:
+    name: cross-browser smoke
+    needs: [session, independent, draft]
+    if: ${{ always() && needs.session.result == 'success' && inputs.full }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/run-area
+        with:
+          area: cross-browser
+          filter: 'tests/'
+          projects: '--project=firefox --project=webkit --project=mobile-chrome'
+          grep: '@smoke'
+          grep-invert: '@data|@bug'
+          browsers: 'firefox webkit'
+          session-key: ${{ secrets.AUTH_STORAGE_STATE_B64 || secrets.ESIGN_PASSWORD }}
+
+  # Full run only, LAST and alone: payments (Stripe test mode), uploads, sign-in / sign-out and
+  # performance specs end the account's single session; the session-restore teardown signs back in.
+  account:
+    name: account journeys
+    needs: [session, independent, draft, cross-browser]
+    if: ${{ always() && needs.session.result == 'success' && inputs.full }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      CARD_NUMBER: ${{ secrets.CARD_NUMBER }}
+      CARD_EXPIRY: ${{ secrets.CARD_EXPIRY }}
+      CARD_CVC: ${{ secrets.CARD_CVC }}
+      CARD_NAME: ${{ secrets.CARD_NAME }}
+      CARD_COUNTRY: ${{ secrets.CARD_COUNTRY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/run-area
+        with:
+          area: account
+          filter: 'tests/'
+          projects: '--project=chromium-account'
+          grep-invert: ''
+          session-key: ${{ secrets.AUTH_STORAGE_STATE_B64 || secrets.ESIGN_PASSWORD }}
 
   # Runs once EVERY area job has finished (pass or fail) and turns their results into the bug
   # report for developers. Status comes only from this run's reproduction tests.
   bug-report:
     name: bug report
-    needs: [session, independent, draft]
+    needs: [session, independent, draft, cross-browser, account]
     if: ${{ always() && needs.session.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -170,8 +224,10 @@ jobs:
           path: reports
 
       - name: Build bug report
+        env:
+          AREAS: ${{ inputs.full && 'security,api,accessibility,functional,flows,ui,known-bugs,cross-browser,account' || 'security,api,accessibility,functional,flows,ui,known-bugs' }}
         run: |
-          python -I scripts/ci-bug-report.py reports bug-report --areas security,api,accessibility,functional,flows,ui,known-bugs | tee -a "$GITHUB_STEP_SUMMARY"
+          python -I scripts/ci-bug-report.py reports bug-report --areas "$AREAS" | tee -a "$GITHUB_STEP_SUMMARY"
 
       # Contains only bug-register text and redacted test errors (no screenshots, no session).
       - uses: actions/upload-artifact@v4

@@ -12,7 +12,8 @@ reproduction test, never from an older run:
   Regression   fails again after the bug was recorded as fixed (src/helpers/bugs.ts `fixed`)
   Fixed        reproduction test passes (not yet recorded as fixed: update bugs.ts)
   Verified fixed  passes and already recorded as fixed
-  Not run      the test was skipped or its area produced no report
+  Not run      no result in this run; the report says why (@data write test, account journey,
+               no automated test, or the area produced no report)
 
 Failures that are not bug reproductions are listed separately ("Other failures").
 Writes QA_Bug_Report_CI.xlsx and QA_Bug_Report_CI.md.
@@ -103,6 +104,26 @@ def status_of(bug_id):
     return "Verified fixed" if fixed else "Fixed"
 
 
+# Why a bug has no result in this run: derived from the test sources and the Playwright config.
+ACCOUNT_RX = re.compile(r"performance/performance|billing/payments|documents/upload|flows/(guest|personalise|branding|signing-defaults|library-lifecycle)\.flow|security/(session|envelope-security|rate-limits)")
+TEST_LINES = {}
+for f in sorted((ROOT / "tests").rglob("*.ts")):
+    for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+        for m in re.finditer(r"KNOWN_BUGS\.BUG(\d+)|test\('(?:[^']*\s)?BUG-(\d+)\b", line):
+            TEST_LINES.setdefault(f"BUG-{m.group(1) or m.group(2)}", []).append((f.relative_to(ROOT).as_posix(), line))
+
+
+def why_not_run(bug_id):
+    src = TEST_LINES.get(bug_id)
+    if not src:
+        return "No automated test: found manually, check it by hand."
+    if any("@data" in line for _, line in src):
+        return "Write test (@data): skipped on push runs, runs only in the full run."
+    if any(ACCOUNT_RX.search(path) for path, _ in src):
+        return "Account journey: runs only in the full run (ends the shared session)."
+    return "Test exists but its area did not report (area job failed or skipped)."
+
+
 ids = sorted(set(register) | set(by_bug), key=lambda i: (len(i), i))
 rows = []
 for bid in ids:
@@ -121,6 +142,7 @@ for bid in ids:
         "actual": reg.get("actual", ""), "environment": reg.get("environment", ""),
         "evidence": ev or "no reproduction test in this run (opt-in / account-wide spec)", "error": err,
         "last_known": reg.get("status", ""),
+        "why_not": why_not_run(bid) if st == "Not run" else "",
     })
 rows.sort(key=lambda r: (STATUS_ORDER.index(r["status"]), SEV_ORDER.index(r["severity"]) if r["severity"] in SEV_ORDER else 9, r["id"]))
 
@@ -187,10 +209,10 @@ ws.column_dimensions["B"].width = 80
 for r in ws.iter_rows():
     r[0].font = Font(bold=True)
 sheet(wb, "Bugs", ["Bug ID", "Status (this run)", "Severity", "Priority", "Module", "Category", "Issue description",
-                   "Steps to reproduce", "Expected", "Actual", "Environment", "Evidence (this run)", "Error", "Last QA register status"],
+                   "Steps to reproduce", "Expected", "Actual", "Environment", "Evidence (this run)", "Error", "Last QA register status", "Why not run"],
       [[r["id"], r["status"], r["severity"], r["priority"], r["module"], r["category"], r["summary"], r["steps"],
-        r["expected"], r["actual"], r["environment"], r["evidence"], r["error"], r["last_known"]] for r in rows],
-      [9, 16, 10, 9, 12, 18, 44, 46, 34, 38, 26, 44, 50, 18], status_col=1)
+        r["expected"], r["actual"], r["environment"], r["evidence"], r["error"], r["last_known"], r["why_not"]] for r in rows],
+      [9, 16, 10, 9, 12, 18, 44, 46, 34, 38, 26, 44, 50, 18, 46], status_col=1)
 sheet(wb, "Other failures", ["Area", "Test", "File", "Project", "Result", "Retries", "Kind", "Error"],
       [[o["area"], o["test"], o["file"], o["project"], o["status"], o["retries"], o["kind"], o["error"]] for o in others],
       [14, 60, 40, 16, 9, 8, 30, 80])
@@ -207,6 +229,10 @@ for s in ("Regression", "Open"):
     if sel:
         md += [f"## {s} ({len(sel)})", "", "| Bug | Severity | Module | Summary |", "|---|---|---|---|"]
         md += [f"| {r['id']} | {r['severity']} | {r['module']} | {r['summary'][:110]} |" for r in sel] + [""]
+nr = [r for r in rows if r["status"] == "Not run"]
+if nr:
+    md += [f"## Not checked by this run ({len(nr)}): status unknown, not 'fixed'", "", "| Bug | Severity | Why not run |", "|---|---|---|"]
+    md += [f"| {r['id']} | {r['severity']} | {r['why_not']} |" for r in nr] + [""]
 fx = [r for r in rows if r["status"] == "Fixed"]
 if fx:
     md += [f"## Fixed — record the date in src/helpers/bugs.ts ({len(fx)})", "", ", ".join(r["id"] for r in fx), ""]
