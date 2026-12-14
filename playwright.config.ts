@@ -60,6 +60,8 @@ const SETUP = '**/setup/**';
 
 export default defineConfig({
   testDir: './tests',
+  /* Aborts the run when the saved session is signed out (see tests/setup/session-guard.ts). */
+  globalSetup: './tests/setup/session-guard.ts',
   /* Run tests in files in parallel */
   fullyParallel: true,
   /* Fail the build on CI if you accidentally left test.only in the source code. */

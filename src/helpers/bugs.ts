@@ -187,6 +187,7 @@ export const KNOWN_BUGS = {
     summary: 'Password meter labels passwords that break the stated rule (11 chars, or no digit/capital/symbol) as "Strong" instead of keeping the "Use 12+ characters…" guidance',
     expected: 'A password that does not meet the rule is never labelled Strong; the meter keeps showing what is missing until "Excellent — meets…"',
     caseId: 'AUTH-026',
+    fixed: '2026-12-14',
   },
   BUG22: {
     id: 'BUG-22',
@@ -269,6 +270,7 @@ export const KNOWN_BUGS = {
     summary: 'Forgot password: the form says the reset link is "valid for 30 minutes", the confirmation says it "expires in 60 minutes"',
     expected: 'Both messages state the same link lifetime',
     caseId: 'AUTH-017',
+    fixed: '2026-12-14',
   },
   BUG36: {
     id: 'BUG-36',

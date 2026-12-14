@@ -28,7 +28,7 @@ RUNS = [
 
 # A failure whose error matches this is an environment/infrastructure problem (live site
 # unreachable or the API timing out), not an application or automation defect → "Blocked".
-ENV_ERROR = r"Test timeout of \d+ms exceeded|Page crashed|Target crashed|ERR_CONNECTION|ERR_TIMED_OUT|ECONNRESET|socket hang up|hCaptcha challenge|net::ERR|page\.goto: Timeout|reach the eSignPro API|reason=superseded"
+ENV_ERROR = r"Test timeout of \d+ms exceeded|Page crashed|Target crashed|ERR_CONNECTION|ERR_TIMED_OUT|ECONNRESET|socket hang up|hCaptcha challenge|net::ERR|page\.goto: Timeout|reach the eSignPro API|reason=superseded|Session invalid|/login\?next="
 
 _BUG_IDS = [f"BUG-{i:02d}" for i in range(1, 48)]
 FAILURES = {

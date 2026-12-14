@@ -53,6 +53,10 @@ jobs:
       - name: Type check
         run: npm run typecheck
 
+      # scripts/refresh-auth.ts signs in with Chromium. Without it the refresh crashed
+      # (13 Dec 2026), the stale session was shared and ~200 tests failed on /login.
+      - run: npx playwright install --with-deps chromium
+
       - name: Restore + refresh authenticated session (trusted device, no OTP)
         env:
           AUTH_STORAGE_STATE_B64: ${{ secrets.AUTH_STORAGE_STATE_B64 }}
@@ -67,12 +71,15 @@ jobs:
           set +e
           npx tsx scripts/refresh-auth.ts
           code=$?
+          # A session that cannot be refreshed makes every authenticated spec fail on /login
+          # and pollutes the bug report with false evidence, so stop here instead.
           if [ "$code" = "2" ]; then
-            echo "::warning title=Session::Device no longer trusted — run 'npm run auth:save' locally and update AUTH_STORAGE_STATE_B64."
+            echo "::error title=Session::Device no longer trusted — run 'npm run auth:save' locally and update AUTH_STORAGE_STATE_B64."
+            exit 1
           elif [ "$code" != "0" ]; then
-            echo "::warning title=Session::Session refresh failed (exit $code)."
+            echo "::error title=Session::Session refresh failed (exit $code); not running tests on a signed-out session."
+            exit 1
           fi
-          exit 0
 
       # The session cookies must not be readable by others: run artifacts of a public repo can be
       # downloaded by any signed-in GitHub user. Encrypted with a key only the secrets hold.
