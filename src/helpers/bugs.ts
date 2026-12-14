@@ -61,6 +61,7 @@ export const KNOWN_BUGS = {
     summary: 'Opening another document while one is open in the builder shows no warning',
     expected: 'User is asked to confirm closing the current document before another one opens',
     caseId: 'PREP-021',
+    fixed: '2026-12-14',
   },
   BUG05: {
     id: 'BUG-05',
@@ -278,6 +279,7 @@ export const KNOWN_BUGS = {
     summary: 'Product tour step 1 lists a "Developer" area that was removed from the sidebar on 20 Nov 2026',
     expected: 'The tour names only the sidebar areas that exist (Home, Documents, Contacts, Reports, Support, My account)',
     caseId: 'NAV-010',
+    fixed: '2026-12-14',
   },
   BUG37: {
     id: 'BUG-37',
@@ -285,6 +287,7 @@ export const KNOWN_BUGS = {
     summary: 'Documents report shows "Draft" for envelopes the library (and the CSV export) call "Prepared"',
     expected: 'The report uses the same status as the library and its own CSV',
     caseId: 'REP-005',
+    fixed: '2026-12-14',
   },
   BUG38: {
     id: 'BUG-38',
@@ -292,6 +295,7 @@ export const KNOWN_BUGS = {
     summary: 'Organization card reads "0 seats" while Billing shows 1 seat (1 activated) for the same organization',
     expected: 'The organization card shows the seat count Billing charges for',
     caseId: 'ACC-014',
+    fixed: '2026-12-14',
   },
   BUG39: {
     id: 'BUG-39',
@@ -306,6 +310,7 @@ export const KNOWN_BUGS = {
     summary: 'Add seats dialog opens with 60 additional seats preselected — one click on "Confirm & charge" bills $600+ prorated',
     expected: 'The dialog opens at 1 additional seat (or empty), so a charge reflects an explicit choice',
     caseId: 'BIL-003',
+    fixed: '2026-12-14',
   },
   BUG41: {
     id: 'BUG-41',
@@ -313,6 +318,7 @@ export const KNOWN_BUGS = {
     summary: 'Change password: "Change password" is enabled for a 1-character new password although the dialog says "At least 8 characters", and a rejected change closes the dialog (only a toast remains, the input is lost)',
     expected: 'Passwords under the stated minimum cannot be submitted, and a server rejection is shown inline with the dialog still open',
     caseId: 'ACC-008',
+    fixed: '2026-12-14',
   },
   BUG42: {
     id: 'BUG-42',
@@ -334,6 +340,7 @@ export const KNOWN_BUGS = {
     summary: 'Navigating while offline replaces the app with the browser error page (chrome-error://); no in-app notice, and the page stays broken after the connection returns',
     expected: 'An in-app "you are offline" notice, the current page kept, and recovery (or a Retry) once the connection is back',
     caseId: 'NF-010',
+    fixed: '2026-12-14',
   },
   BUG45: {
     id: 'BUG-45',
@@ -341,6 +348,7 @@ export const KNOWN_BUGS = {
     summary: 'Reports count unsent drafts as sent invites: "Total sent invites" and "Pending / expired" equal the number of drafts although no envelope has been sent (FEATURES O3)',
     expected: 'Invite figures count only envelopes that were actually sent',
     caseId: 'REP-010',
+    fixed: '2026-12-14',
   },
   BUG46: {
     id: 'BUG-46',
@@ -348,6 +356,7 @@ export const KNOWN_BUGS = {
     summary: 'Documents cannot be favourited: the library has a Favourites view and each document an isFavorite flag, but no row, card, menu or builder control sets it',
     expected: 'A favourite (star) control on each document; favourited documents appear under Favourites',
     caseId: 'DOC-014',
+    fixed: '2026-12-14',
   },
   BUG47: {
     id: 'BUG-47',

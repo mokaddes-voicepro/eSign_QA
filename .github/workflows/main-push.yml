@@ -146,3 +146,36 @@ jobs:
           area: ${{ matrix.area }}
           filter: ${{ matrix.filter }}
           session-key: ${{ secrets.AUTH_STORAGE_STATE_B64 || secrets.ESIGN_PASSWORD }}
+
+  # Runs once EVERY area job has finished (pass or fail) and turns their results into the bug
+  # report for developers. Status comes only from this run's reproduction tests.
+  bug-report:
+    name: bug report
+    needs: [session, independent, draft]
+    if: ${{ always() && needs.session.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - run: pip install openpyxl
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: report-*
+          path: reports
+
+      - name: Build bug report
+        run: |
+          python -I scripts/ci-bug-report.py reports bug-report --areas security,api,accessibility,functional,flows,ui,known-bugs | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Contains only bug-register text and redacted test errors (no screenshots, no session).
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bug-report
+          path: bug-report/
+          retention-days: 30

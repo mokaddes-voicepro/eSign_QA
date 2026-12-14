@@ -326,6 +326,8 @@ export default class DashboardReporter implements Reporter {
           summary: ann('summary') || entry.title,
           expected: ann('expected') || '',
           caseId: ann('case') || '',
+          /* ISO date the bug was first seen fixed (src/helpers/bugs.ts); set => a failure is a regression. */
+          fixed: ann('fixed') || '',
           /* The raw attempt outcome decides whether the defect still reproduces. */
           state: last.status === 'skipped' ? 'not run' : last.status === 'failed' ? 'open' : 'not reproduced',
         }
