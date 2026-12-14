@@ -197,14 +197,33 @@ jobs:
           area: account
           filter: 'tests/'
           projects: '--project=chromium-account'
+          grep-invert: '@perf'
+          session-key: ${{ secrets.AUTH_STORAGE_STATE_B64 || secrets.ESIGN_PASSWORD }}
+
+  # Performance checks (@perf: page-load budgets, API latency, burst) run alone, after the account
+  # journeys and before security, so nothing else loads the site while they measure.
+  performance:
+    name: performance
+    needs: [session, independent, draft, cross-browser, account]
+    if: ${{ always() && needs.session.result == 'success' && (github.event_name == 'push' || inputs.full) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/run-area
+        with:
+          area: performance
+          filter: 'tests/performance/'
+          projects: '--project=chromium-account'
           grep-invert: ''
+          refresh-session: 'true'
           session-key: ${{ secrets.AUTH_STORAGE_STATE_B64 || secrets.ESIGN_PASSWORD }}
 
   # Security checks run LAST. The account journeys before them end the shared session, so this job
   # signs in again (trusted device, no OTP) before it starts.
   security:
     name: security
-    needs: [session, independent, draft, cross-browser, account]
+    needs: [session, independent, draft, cross-browser, account, performance]
     if: ${{ always() && needs.session.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -222,7 +241,7 @@ jobs:
   # report for developers. Status comes only from this run's reproduction tests.
   bug-report:
     name: bug report
-    needs: [session, independent, draft, cross-browser, account, security]
+    needs: [session, independent, draft, cross-browser, account, performance, security]
     if: ${{ always() && needs.session.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -242,7 +261,7 @@ jobs:
 
       - name: Build bug report
         env:
-          AREAS: ${{ (github.event_name == 'push' || inputs.full) && 'api,accessibility,functional,flows,ui,known-bugs,cross-browser,account,security' || 'api,accessibility,functional,flows,ui,known-bugs,security' }}
+          AREAS: ${{ (github.event_name == 'push' || inputs.full) && 'api,accessibility,functional,flows,ui,known-bugs,cross-browser,account,performance,security' || 'api,accessibility,functional,flows,ui,known-bugs,security' }}
         run: |
           python -I scripts/ci-bug-report.py reports bug-report --areas "$AREAS" | tee -a "$GITHUB_STEP_SUMMARY"
 
