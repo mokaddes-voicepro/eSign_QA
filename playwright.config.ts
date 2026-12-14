@@ -68,6 +68,8 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   /* Retry on CI only */
   retries: process.env.CI ? 2 : 0,
+  /* A test that only passes on a retry is flaky: it fails the run instead of hiding in a green one. */
+  failOnFlakyTests: !!process.env.CI,
   /* 4 workers everywhere (CI and local). Every worker loads the SAME storageState (one shared
      test account, one session cookie), so no per-worker login happens. Specs that mutate shared
      state stay serial in their own projects (`chromium-builder`, `chromium-account`).

@@ -11,8 +11,9 @@ name: Main push — test areas
 on:
   push:
     branches: [main]
-  # Full run on demand: everything the push run skips, in the only safe order for one account
-  # with ONE session (TEST_PLAN R17): areas -> cross-browser smoke -> account journeys last.
+  # Manual run. Every push also runs EVERYTHING (no job is skipped), in the only safe order for
+  # one account with ONE session (TEST_PLAN R17): areas -> cross-browser smoke -> account
+  # journeys last. Untick `full` only for a deliberate partial run.
   workflow_dispatch:
     inputs:
       full:
@@ -127,7 +128,7 @@ jobs:
           area: ${{ matrix.area }}
           filter: ${{ matrix.filter }}
           session-key: ${{ secrets.AUTH_STORAGE_STATE_B64 || secrets.ESIGN_PASSWORD }}
-          grep-invert: ${{ !inputs.full && '@data|@perf' || '' }}
+          grep-invert: ${{ !(github.event_name == 'push' || inputs.full) && '@data|@perf' || '' }}
 
   # Lane B — shared-draft specs: one area at a time.
   draft:
@@ -155,14 +156,14 @@ jobs:
           area: ${{ matrix.area }}
           filter: ${{ matrix.filter }}
           session-key: ${{ secrets.AUTH_STORAGE_STATE_B64 || secrets.ESIGN_PASSWORD }}
-          grep-invert: ${{ !inputs.full && '@data|@perf' || '' }}
+          grep-invert: ${{ !(github.event_name == 'push' || inputs.full) && '@data|@perf' || '' }}
 
   # Full run only. After the draft lane (shared draft) and before the account journeys, which end
   # the shared session: Firefox / WebKit / Pixel 7 smoke, without writes or known-bug checks.
   cross-browser:
     name: cross-browser smoke
     needs: [session, independent, draft]
-    if: ${{ always() && needs.session.result == 'success' && inputs.full }}
+    if: ${{ always() && needs.session.result == 'success' && (github.event_name == 'push' || inputs.full) }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -182,7 +183,7 @@ jobs:
   account:
     name: account journeys
     needs: [session, independent, draft, cross-browser]
-    if: ${{ always() && needs.session.result == 'success' && inputs.full }}
+    if: ${{ always() && needs.session.result == 'success' && (github.event_name == 'push' || inputs.full) }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -225,7 +226,7 @@ jobs:
 
       - name: Build bug report
         env:
-          AREAS: ${{ inputs.full && 'security,api,accessibility,functional,flows,ui,known-bugs,cross-browser,account' || 'security,api,accessibility,functional,flows,ui,known-bugs' }}
+          AREAS: ${{ (github.event_name == 'push' || inputs.full) && 'security,api,accessibility,functional,flows,ui,known-bugs,cross-browser,account' || 'security,api,accessibility,functional,flows,ui,known-bugs' }}
         run: |
           python -I scripts/ci-bug-report.py reports bug-report --areas "$AREAS" | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -235,3 +236,24 @@ jobs:
           name: bug-report
           path: bug-report/
           retention-days: 30
+
+      # E-mail the report (after the upload, so a mail problem never loses it). Recipients: the
+      # repository variable BUG_REPORT_RECIPIENTS — comma separated, any number of addresses.
+      # SMTP_* come from repository secrets.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Send bug report by e-mail
+        env:
+          BUG_REPORT_RECIPIENTS: ${{ vars.BUG_REPORT_RECIPIENTS || 'syfuddhin@businessvoicepro.com' }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_SECURE: ${{ secrets.SMTP_SECURE }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SMTP_FROM: ${{ secrets.SMTP_FROM }}
+        run: |
+          npm ci --ignore-scripts
+          node scripts/send-bug-report.mjs bug-report

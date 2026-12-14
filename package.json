@@ -39,6 +39,7 @@
     "@types/node": "^24.0.0",
     "dotenv": "^17.2.3",
     "imapflow": "^1.0.164",
+    "nodemailer": "^7.0.13",
     "tsx": "^4.20.6",
     "typescript": "^5.9.3"
   }
