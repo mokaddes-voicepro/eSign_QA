@@ -174,6 +174,7 @@ export const KNOWN_BUGS = {
     summary: 'Label in Name (WCAG 2.5.3): logo link, global-search button and account avatar have accessible names that omit their visible text',
     expected: 'Each control’s accessible name contains its visible text (e.g. search name includes the visible label; avatar name includes "MS")',
     caseId: 'A11Y-001',
+    fixed: '2026-12-15',
   },
   BUG20: {
     id: 'BUG-20',
@@ -197,6 +198,7 @@ export const KNOWN_BUGS = {
     summary: 'Server software and version disclosed in response headers (Server: nginx/1.24.0 (Ubuntu), X-Powered-By: Next.js)',
     expected: 'No version in the Server header and no X-Powered-By header',
     caseId: 'SEC-003',
+    fixed: '2026-12-15',
   },
   BUG23: {
     id: 'BUG-23',
@@ -398,6 +400,7 @@ export const KNOWN_BUGS = {
     summary: 'The API accepts state-changing requests sent with a foreign Origin header (e.g. PUT /api/proxy/me/appearance from https://evil.example.com answers 200); CSRF protection rests on SameSite=Lax and JSON-only bodies alone',
     expected: 'Writes whose Origin (or Sec-Fetch-Site: cross-site) is not this site are refused with 403, as defence in depth',
     caseId: 'SEC-029',
+    fixed: '2026-12-15',
   },
   BUG49: {
     id: 'BUG-49',
@@ -419,6 +422,7 @@ export const KNOWN_BUGS = {
     summary: 'Logout CSRF: a form on any other website that POSTs to /api/auth/logout signs the visitor out (the browser drops its sf_session cookie)',
     expected: 'Cross-site requests cannot end a session: logout checks Origin/Sec-Fetch-Site (or needs a CSRF token) and only then clears the cookie',
     caseId: 'SESS-007',
+    fixed: '2026-12-15',
   },
 } as const satisfies Record<string, KnownBug>;
 

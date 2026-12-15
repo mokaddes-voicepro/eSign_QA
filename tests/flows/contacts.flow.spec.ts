@@ -4,6 +4,10 @@ import { clickUntilVisible, waitForHydration } from '../../src/helpers/wait';
 
 /** UF-32 — build the address book: create a contact, then find it again from anywhere. */
 test.describe('Flow · Contacts', () => {
+  /* All three write to the same address book: run them one after another, never in parallel
+     (in parallel each failed once on the live site and only passed on retry). */
+  test.describe.configure({ mode: 'serial' });
+
   test('UF-32 sender adds a contact and finds it with global search @flow @data', async ({ contactsPage, page }) => {
     const stamp = Date.now();
     const name = `QA Contact ${stamp}`;
@@ -12,7 +16,7 @@ test.describe('Flow · Contacts', () => {
     await test.step('create the contact', async () => {
       await contactsPage.goto();
       await contactsPage.createContact({ fullName: name, email, company: 'QA Flow Ltd', role: 'Approver', group: 'Vendors' });
-      await expect(page).toHaveURL(/\/contacts\/[0-9a-z-]+/i, { timeout: 10_000 });
+      await expect(page).toHaveURL(/\/contacts\/[0-9a-z-]+/i, { timeout: 30_000 });
       await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
     });
 
@@ -48,6 +52,8 @@ test.describe('Flow · Contacts', () => {
     await jobTitle.fill(title);
     await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(jobTitle).toBeHidden();
+    /* Saved on the server before the reload, so a slow save cannot look like a lost edit. */
+    await expect.poll(async () => (await listContacts(page)).find((c) => c.id === id)?.title, { timeout: 30_000 }).toBe(title);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('tabpanel', { name: 'Contact details' })).toContainText(title, { timeout: 20_000 });
     await expect.poll(async () => (await listContacts(page)).find((c) => c.id === id)?.title).toBe(title);
