@@ -6,9 +6,8 @@ import { API } from '../../src/helpers/api';
 /**
  * Billing defects found by hand during the 18 Nov payment tests. Read-only: nothing is
  * confirmed, charged or changed (the Change plan dialog is closed without switching).
- * BUG-25 (an upgrade charged the full month instead of the previewed proration) is NOT here:
- * it needs a real Stripe Checkout payment, which Stripe's hCaptcha blocks for automation
- * (see BIL-004); it stays "Not run" in the bug report with that reason.
+ * BUG-25 (an upgrade charged the full month instead of the previewed proration) needs a real
+ * Stripe payment: it is checked inside BIL-007 (payments.spec.ts) when the workspace upgrades.
  */
 test.describe('Billing · reported defects @bug', () => {
   test.beforeEach(async ({ billingPage }) => {

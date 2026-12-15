@@ -80,6 +80,13 @@ export class BillingPage extends BasePage {
     await expect(country, `Stripe Checkout did not accept country "${card.country}"`).toHaveValue(/.+/);
     const postal = frame.locator('#billingPostalCode');
     if (await postal.isVisible().catch(() => false)) await postal.fill('10001');
+    /* Since 14 Dec 2026 Checkout pre-ticks Link's "Save my information for faster checkout"
+       (#enableStripePass). That asks for a mobile number and makes Stripe run its hCaptcha
+       check, so Save never completed. The workspace owner does not opt in to Link: untick it. */
+    const link = frame.getByRole('checkbox', { name: /save my (information|info)|faster checkout/i }).or(frame.locator('#enableStripePass')).first();
+    if (await link.isChecked().catch(() => false)) await link.uncheck({ timeout: 5_000 }).catch(() => link.click({ force: true }));
+    /* Let Stripe validate the fields before Save, as a person pausing over the form would. */
+    await this.page.waitForTimeout(1_000);
   }
 
   async submitCard(): Promise<void> {
@@ -111,10 +118,17 @@ export class BillingPage extends BasePage {
    * Picks a plan in Change plan and confirms it, then waits until the billing API
    * reports the new plan (Stripe → webhook → backend can take a few seconds).
    */
-  async switchPlan(name: 'Free' | 'Team' | 'Business'): Promise<void> {
+  async switchPlan(name: 'Free' | 'Team' | 'Business'): Promise<{ previewedToday: number | null }> {
     await this.openChangePlan();
     await this.planOption(name).click();
     await expect(this.planOption(name)).toHaveAttribute('aria-pressed', 'true');
+    /* What the preview promises will be charged today (BUG-25 compares it with the invoice). */
+    const preview = this.planDialog.getByRole('definition').filter({ hasText: new RegExp(`^${name}\\b`) });
+    await preview.first().waitFor({ timeout: 20_000 }).catch(() => undefined);
+    const todayText = await this.planDialog
+      .evaluate((el) => [...el.querySelectorAll('dt, [role="term"]')].find((x) => x.textContent?.trim() === 'Prorated today')?.nextElementSibling?.textContent ?? '')
+      .catch(() => '');
+    const previewedToday = /\d/.test(todayText) ? Number(todayText.replace(/[^0-9.]/g, '')) : null;
     await this.switchPlanButton.click();
     /* Upgrading opens Stripe Checkout (subscription mode) in the dialog: pay in USD
        with the saved card and subscribe. Downgrades confirm in the app instead. */
@@ -137,6 +151,7 @@ export class BillingPage extends BasePage {
     await expect
       .poll(() => this.planCode(), { message: `The workspace did not switch to the ${name} plan`, timeout: 60_000, intervals: [2_000] })
       .toBe(name.toLowerCase());
+    return { previewedToday };
   }
 
   async waitForReady(): Promise<void> {

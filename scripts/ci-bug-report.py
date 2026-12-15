@@ -116,9 +116,11 @@ for f in sorted((ROOT / "tests").rglob("*.ts")):
             TEST_LINES.setdefault(f"BUG-{m.group(1) or m.group(2)}", []).append((f.relative_to(ROOT).as_posix(), line))
 
 
-# Bugs whose reproduction needs a real Stripe Checkout payment, which Stripe's hCaptcha blocks for automation (BIL-004).
+# Bugs that need a real Stripe Checkout payment. Stripe's hCaptcha used to block it; since the Link
+# opt-in is unticked (BIL-004 passes again) the check lives in BIL-007, which pays only on a Free
+# workspace, so it runs once the scheduled downgrade has taken effect.
 NEEDS_PAYMENT = {
-    "BUG-25": "Needs a real paid upgrade through Stripe Checkout; Stripe's hCaptcha blocks automation (see BIL-004). Check by hand.",
+    "BUG-25": "Checked inside BIL-007, which pays only when the workspace is on Free (it is on Team until the scheduled downgrade starts on 18 Dec 2026).",
 }
 
 

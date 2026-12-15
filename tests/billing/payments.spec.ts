@@ -1,6 +1,7 @@
 import { test, expect } from '../../src/fixtures/test';
 import { API } from '../../src/helpers/api';
-import { requireEnv } from '../../src/helpers/precondition';
+import { requireEnv, requireData } from '../../src/helpers/precondition';
+import { KNOWN_BUGS, bugCheckpoint } from '../../src/helpers/bugs';
 
 /*
  * Subscription payments through Stripe — STRIPE TEST MODE ONLY.
@@ -112,11 +113,18 @@ test.describe('Billing · payments (Stripe test mode) @payment', () => {
 
     if ((await billingPage.planCode()) === 'free') {
       await test.step('upgrade Free → Team through Stripe Checkout', async () => {
-        await billingPage.switchPlan('Team');
+        const { previewedToday } = await billingPage.switchPlan('Team');
         await page.reload({ waitUntil: 'domcontentloaded' });
         await expect(billingPage.planCardFor('Team'), 'Plan card shows Team after the upgrade').toBeVisible({ timeout: 20_000 });
         expect((await usage()).limits.max_documents_per_month.limit, 'Team allowance is larger than Free (6)').toBeGreaterThan(6);
         await expect(page.getByText(/1 × Team \(at \$12\.00 \/ month\)|Team plan/).first(), 'An invoice line for Team is issued').toBeVisible();
+        /* BUG-25: the newest invoice should be the amount the preview promised for today. */
+        await bugCheckpoint(KNOWN_BUGS.BUG25, async () => {
+          requireData(previewedToday !== null, 'the change-plan preview showed no "Prorated today" amount');
+          const newest = (await billingPage.invoicesTable.getByRole('row').filter({ has: page.getByRole('cell') }).first().innerText()).match(/\$([\d,]+\.\d{2})/);
+          requireData(newest !== null, 'the newest invoice shows no total');
+          expect(Number(newest![1].replace(',', '')), `invoice total vs the previewed "Prorated today" ${previewedToday}`).toBeCloseTo(previewedToday!, 2);
+        });
       });
     }
 
