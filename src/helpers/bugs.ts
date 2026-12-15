@@ -85,6 +85,7 @@ export const KNOWN_BUGS = {
     summary: 'Template names are not unique',
     expected: 'Saving a template with an existing template name is rejected with a clear error',
     caseId: 'TPL-002',
+    fixed: '2026-12-14',
   },
   BUG08: {
     id: 'BUG-08',
@@ -211,6 +212,7 @@ export const KNOWN_BUGS = {
     summary: 'Slow first visit: static JS chunks served from the origin with ~1–1.8 s time-to-first-byte each (no CDN); cold page loads take 6–15 s',
     expected: 'Cold page load within budget (TTFB ≤ 1.5 s, DOMContentLoaded ≤ 3 s, load ≤ 5 s); immutable assets served from a CDN/edge cache',
     caseId: 'PERF-001',
+    fixed: '2026-12-14',
   },
   BUG28: {
     id: 'BUG-28',
@@ -241,6 +243,7 @@ export const KNOWN_BUGS = {
     summary: 'Contact "Add as recipient" adds the contact to whichever draft is newest without asking; the 2-second notice names no envelope and miscounts ("recipient 4" for the 2nd recipient)',
     expected: 'The user chooses the envelope (or is taken to it), and the confirmation names that envelope',
     caseId: 'CON-008',
+    fixed: '2026-12-14',
   },
   BUG32: {
     id: 'BUG-32',
@@ -326,6 +329,7 @@ export const KNOWN_BUGS = {
     summary: 'Signing dialog opens on "Draw" even when the user has a default saved signature, though the profile says "The default is offered first wherever you are asked to sign"',
     expected: 'With a saved default signature the signing dialog opens on "Saved / Passkey" with that signature selected',
     caseId: 'UF-40',
+    fixed: '2026-12-14',
   },
   BUG43: {
     id: 'BUG-43',
@@ -333,6 +337,7 @@ export const KNOWN_BUGS = {
     summary: 'A recipient renamed in Manage recipients keeps a name derived from the e-mail ("Qa Recipient2") on the builder cards, the workflow step and the remove confirmation',
     expected: 'The name the sender typed is used everywhere the recipient is shown',
     caseId: 'PREP-005',
+    fixed: '2026-12-14',
   },
   BUG44: {
     id: 'BUG-44',
@@ -364,6 +369,7 @@ export const KNOWN_BUGS = {
     summary: 'A recipient picked from contacts gets a name derived from the e-mail ("Qa Contact Recipient Check") instead of the contact\'s name ("QA Contact (recipient check)")',
     expected: 'Picking a contact fills both the e-mail and the contact\'s name',
     caseId: 'PREP-017',
+    fixed: '2026-12-14',
   },
   BUG48: {
     id: 'BUG-48',

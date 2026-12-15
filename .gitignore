@@ -28,3 +28,4 @@ scripts/.tmp-*
 *.tsbuildinfo
 .DS_Store
 Thumbs.db
+local-reports/
