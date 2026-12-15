@@ -45,7 +45,7 @@ out.mkdir(parents=True, exist_ok=True)
 
 SEV = {"S1": "Critical", "S2": "Major", "S3": "Moderate", "S4": "Minor"}
 SEV_ORDER = ["Blocker", "Critical", "Major", "Moderate", "Minor", ""]
-STATUS_ORDER = ["Regression", "Open", "Fixed", "Not run", "Verified fixed"]
+STATUS_ORDER = ["Regression", "Open", "Fixed", "Not run", "Verified fixed", "Closed"]
 SESSION_ERR = re.compile(r"/login|Session invalid|Sign in to eSignPro|Precondition failed")
 
 
@@ -98,6 +98,9 @@ def status_of(bug_id):
     states = {t["bug"]["state"] for t in ts}
     fixed = any(t["bug"].get("fixed") for t in ts)
     if not ts or states == {"not run"}:
+        # Retired with the feature (e.g. the Developer platform, 20 Nov 2026): closed, not "unchecked".
+        if register.get(bug_id, {}).get("status") == "Closed":
+            return "Closed"
         return "Not run"
     if "open" in states:
         return "Regression" if fixed else "Open"
@@ -113,7 +116,15 @@ for f in sorted((ROOT / "tests").rglob("*.ts")):
             TEST_LINES.setdefault(f"BUG-{m.group(1) or m.group(2)}", []).append((f.relative_to(ROOT).as_posix(), line))
 
 
+# Bugs whose reproduction needs a real Stripe Checkout payment, which Stripe's hCaptcha blocks for automation (BIL-004).
+NEEDS_PAYMENT = {
+    "BUG-25": "Needs a real paid upgrade through Stripe Checkout; Stripe's hCaptcha blocks automation (see BIL-004). Check by hand.",
+}
+
+
 def why_not_run(bug_id):
+    if bug_id in NEEDS_PAYMENT:
+        return NEEDS_PAYMENT[bug_id]
     src = TEST_LINES.get(bug_id)
     if not src:
         return "No automated test: found manually, check it by hand."
@@ -142,7 +153,7 @@ for bid in ids:
         "actual": reg.get("actual", ""), "environment": reg.get("environment", ""),
         "evidence": ev or "no reproduction test in this run (opt-in / account-wide spec)", "error": err,
         "last_known": reg.get("status", ""),
-        "why_not": why_not_run(bid) if st == "Not run" else "",
+        "why_not": why_not_run(bid) if st == "Not run" else (reg.get("remarks", "") if st == "Closed" else ""),
     })
 rows.sort(key=lambda r: (STATUS_ORDER.index(r["status"]), SEV_ORDER.index(r["severity"]) if r["severity"] in SEV_ORDER else 9, r["id"]))
 
@@ -165,7 +176,7 @@ totals = Counter(t["status"] for t in tests)
 
 # ------------------------------------------------------------------------ xlsx
 HEAD = PatternFill("solid", fgColor="1F3864")
-FILL = {"Regression": "F8CBAD", "Open": "FFE699", "Fixed": "C6E0B4", "Verified fixed": "E2EFDA", "Not run": "D9D9D9"}
+FILL = {"Regression": "F8CBAD", "Open": "FFE699", "Fixed": "C6E0B4", "Verified fixed": "E2EFDA", "Not run": "D9D9D9", "Closed": "EDEDED"}
 
 
 def sheet(wb, title, headers, data, widths, status_col=None):
@@ -233,6 +244,9 @@ nr = [r for r in rows if r["status"] == "Not run"]
 if nr:
     md += [f"## Not checked by this run ({len(nr)}): status unknown, not 'fixed'", "", "| Bug | Severity | Why not run |", "|---|---|---|"]
     md += [f"| {r['id']} | {r['severity']} | {r['why_not']} |" for r in nr] + [""]
+cl = [r for r in rows if r["status"] == "Closed"]
+if cl:
+    md += [f"## Closed — feature removed ({len(cl)})", ""] + [f"- {r['id']}: {r['why_not']}" for r in cl] + [""]
 fx = [r for r in rows if r["status"] == "Fixed"]
 if fx:
     md += [f"## Fixed — record the date in src/helpers/bugs.ts ({len(fx)})", "", ", ".join(r["id"] for r in fx), ""]

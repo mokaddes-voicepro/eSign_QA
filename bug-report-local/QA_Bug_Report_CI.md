@@ -7,8 +7,9 @@ Areas: account, chromium, cross-browser
 | Regression | 1 |
 | Open | 11 |
 | Fixed | 8 |
-| Not run | 4 |
+| Not run | 3 |
 | Verified fixed | 27 |
+| Closed | 1 |
 
 ## Regression (1)
 
@@ -32,14 +33,17 @@ Areas: account, chromium, cross-browser
 | BUG-50 | Minor |  | Responses served straight from the backend (/api/sign/{token}, /api/sign/{token}/pdf, /api/docs, /api/openapi. |
 | BUG-51 | Minor |  | Logout CSRF: a form on any other website that POSTs to /api/auth/logout signs the visitor out (the browser dro |
 
-## Not checked by this run (4): status unknown, not 'fixed'
+## Not checked by this run (3): status unknown, not 'fixed'
 
 | Bug | Severity | Why not run |
 |---|---|---|
-| BUG-18 | Major | No automated test: found manually, check it by hand. |
-| BUG-25 | Major | No automated test: found manually, check it by hand. |
-| BUG-26 | Minor | No automated test: found manually, check it by hand. |
-| BUG-27 | Minor | No automated test: found manually, check it by hand. |
+| BUG-25 | Major | Needs a real paid upgrade through Stripe Checkout; Stripe's hCaptcha blocks automation (see BIL-004). Check by hand. |
+| BUG-26 | Minor | Test exists but its area did not report (area job failed or skipped). |
+| BUG-27 | Minor | Test exists but its area did not report (area job failed or skipped). |
+
+## Closed — feature removed (1)
+
+- BUG-18: DEV-014. Closed 20 Nov 2026: the Developer platform (incl. webhooks UI) was removed from the product; test and scenario retired.
 
 ## Fixed — record the date in src/helpers/bugs.ts (8)
 

@@ -214,6 +214,28 @@ export const KNOWN_BUGS = {
     caseId: 'PERF-001',
     fixed: '2026-12-14',
   },
+  BUG25: {
+    id: 'BUG-25',
+    severity: 'S2',
+    summary: 'Upgrading Free to Team invoiced the full month ($12.00) although the change-plan preview promised "Prorated today $9.99"; the billing anchor moved',
+    expected: 'The upgrade is charged the previewed prorated amount with the renewal date unchanged, or the preview states the full price',
+    caseId: 'BIL-012',
+  },
+  BUG26: {
+    id: 'BUG-26',
+    severity: 'S4',
+    summary: 'Change-plan dialog says "Applies immediately with proration" for a downgrade that is only scheduled for the end of the period',
+    expected: 'A downgrade says it takes effect at the end of the current period',
+    caseId: 'BIL-007',
+    fixed: '2026-12-15',
+  },
+  BUG27: {
+    id: 'BUG-27',
+    severity: 'S4',
+    summary: '"Recent charges" says "No charges yet - the first invoice has not been collected" while the invoice list shows a Paid invoice',
+    expected: 'A collected (Paid) invoice is listed under Recent charges',
+    caseId: 'BIL-008',
+  },
   BUG28: {
     id: 'BUG-28',
     severity: 'S3',
