@@ -13,7 +13,7 @@ export class SignerPreviewPage extends BasePage {
   readonly reassignButton = this.healButton('Reassign', false);
   readonly finishButton = this.healButton('Finish', false);
   readonly downloadUnsignedButton = this.healButton('Download unsigned PDF', false);
-  readonly previewNotice = this.page.getByText(/Preview only\. Anything you fill in here is not saved/);
+  readonly previewNotice = this.page.getByText(/Preview only\. Anything you fill in here is not saved/).first();
   readonly backToEditingLink = this.page.getByRole('link', { name: 'Back to editing' });
   readonly progress = this.page.getByRole('progressbar', { name: 'Required fields completed' });
   /** Fields the previewed recipient has to complete ("Signature — Signature (required)"). */

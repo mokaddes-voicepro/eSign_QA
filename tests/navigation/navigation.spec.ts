@@ -132,7 +132,7 @@ test.describe('Authenticated navigation', () => {
     await overviewPage.goto();
     const popover = page.getByRole('dialog', { name: 'Notifications' });
     await clickUntilVisible(page.getByRole('button', { name: 'Notifications' }).first(), popover);
-    await popover.getByRole('link', { name: 'See all notifications' }).click();
+    await popover.getByRole('link', { name: /^See all( \d+)? notifications$/ }).click();
     await expect(page).toHaveURL(/\/notifications/);
   });
 
