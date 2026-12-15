@@ -43,9 +43,19 @@ test.describe('Billing · payments (Stripe test mode) @payment', () => {
     const c = card();
     const cardsBefore = await billingPage.paymentMethods.getByText(/•••• •••• •••• \d{4}/).count();
 
-    await billingPage.openAddPaymentMethod();
-    await billingPage.fillCard(c);
-    await billingPage.submitCard();
+    const addCard = async () => {
+      await billingPage.openAddPaymentMethod();
+      await billingPage.fillCard(c);
+      await billingPage.submitCard();
+    };
+    /* Stripe's invisible hCaptcha sometimes challenges the first attempt from a CI runner
+       (never solved or bypassed). A person would close the dialog and try again once; so do we. */
+    await addCard().catch(async (e: Error) => {
+      if (!/hCaptcha/i.test(e.message)) throw e;
+      test.info().annotations.push({ type: 'observed', description: 'Stripe challenged the first attempt with hCaptcha; the dialog was reopened once' });
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await addCard();
+    });
 
     /* The card reaches the app through Stripe's webhook, so it appears after a short delay. */
     await expect(async () => {

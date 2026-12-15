@@ -214,6 +214,7 @@ export const KNOWN_BUGS = {
     summary: 'Slow first visit: static JS chunks served from the origin with ~1–1.8 s time-to-first-byte each (no CDN); cold page loads take 6–15 s',
     expected: 'Cold page load within budget (TTFB ≤ 1.5 s, DOMContentLoaded ≤ 3 s, load ≤ 5 s); immutable assets served from a CDN/edge cache',
     caseId: 'PERF-001',
+    fixed: '2026-12-16',
   },
   BUG25: {
     id: 'BUG-25',
