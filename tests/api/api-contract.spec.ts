@@ -90,7 +90,9 @@ test.describe('API · contract @api', () => {
     expect(response.status()).toBe(200);
     const body = await response.json();
     expect(Array.isArray(body.items)).toBe(true);
-    expect(body.total).toBe(body.items.length);
+    /* The list is paginated (50 a page), so with more contacts than one page `total` exceeds `items`. */
+    expect(body.total).toBeGreaterThanOrEqual(body.items.length);
+    const onePage = body.total === body.items.length;
 
     for (const contact of body.items) {
       expect(contact.id).toMatch(UUID);
@@ -98,8 +100,8 @@ test.describe('API · contract @api', () => {
       expect(contact.envelope_count).toBeGreaterThanOrEqual(0);
       if (contact.group) expect(CONTACT_GROUPS).toContain(String(contact.group).toLowerCase());
     }
-    /* Group counts must add up to the per-group totals in items. */
-    if (body.counts && typeof body.counts === 'object') {
+    /* Group counts must add up to the per-group totals in items (only checkable when all items are on this page). */
+    if (onePage && body.counts && typeof body.counts === 'object') {
       for (const group of CONTACT_GROUPS) {
         const key = Object.keys(body.counts).find((k) => k.toLowerCase() === group);
         if (!key) continue;
