@@ -28,9 +28,13 @@ async function searchContacts(page: Page, term: string, expectedShown: number, t
 
 test.describe('Contacts · search & group filters', () => {
   let contacts: Contact[] = [];
+  /* The API is paginated (50 a page): the heading and chips show workspace-wide figures. */
+  let total = 0;
 
   test.beforeEach(async ({ request, contactsPage }) => {
-    contacts = (await (await request.get(API.contacts)).json()).items;
+    const body = await (await request.get(API.contacts)).json();
+    contacts = body.items;
+    total = body.total ?? contacts.length;
     await contactsPage.goto();
   });
 
@@ -38,7 +42,7 @@ test.describe('Contacts · search & group filters', () => {
     requireData(contacts.length > 0, 'the address book is empty (API)');
     const target = contacts[contacts.length - 1];
     const expected = contacts.filter((c) => c.name.toLowerCase().includes(target.name.toLowerCase())).length;
-    await searchContacts(page, target.name, expected, contacts.length);
+    await searchContacts(page, target.name, expected, total);
     await expect(contactLinks(page)).toHaveCount(expected);
     await expect(contactLinks(page).first()).toHaveText(target.name);
   });
@@ -46,13 +50,13 @@ test.describe('Contacts · search & group filters', () => {
   test('CON-009 searching by e-mail finds the contact', async ({ page }) => {
     requireData(contacts.length > 0, 'the address book is empty (API)');
     const target = contacts[0];
-    await searchContacts(page, target.email, 1, contacts.length);
+    await searchContacts(page, target.email, 1, total);
     await expect(contactLinks(page)).toHaveCount(1);
     await expect(contactLinks(page).first()).toHaveText(target.name);
   });
 
   test('CON-009 a search with no match shows an empty state, not an error', async ({ page }) => {
-    await searchContacts(page, `zz-no-match-${Date.now()}`, 0, contacts.length);
+    await searchContacts(page, `zz-no-match-${Date.now()}`, 0, total);
     await expect(contactLinks(page)).toHaveCount(0);
     await expect(page.getByText('No contacts match')).toBeVisible();
   });
@@ -62,7 +66,8 @@ test.describe('Contacts · search & group filters', () => {
     for (const group of ['Customers', 'Vendors', 'Internal']) {
       const expected = contacts.filter((c) => String(c.group).toLowerCase() === group.toLowerCase()).length;
       const chip = chips.getByRole('button', { name: new RegExp(`^${group} \\d+$`) });
-      await expect(chip).toHaveText(new RegExp(`${group}\\s*${expected}`));
+      /* Chip counts are workspace-wide: comparable with the loaded items only when they all fit on one page. */
+      if (total === contacts.length) await expect(chip).toHaveText(new RegExp(`${group}\\s*${expected}`));
       await expect(async () => {
         if ((await chip.getAttribute('aria-pressed')) !== 'true') await chip.click();
         await expect(chip).toHaveAttribute('aria-pressed', 'true', { timeout: 3_000 });

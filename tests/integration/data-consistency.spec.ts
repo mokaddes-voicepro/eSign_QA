@@ -43,6 +43,8 @@ test.describe('Integration · UI ↔ API consistency', () => {
       await contactsPage.goto();
       await expect(contactsPage.page.getByRole('heading', { name: `Address book (${body.total} of ${body.total})` })).toBeVisible({ timeout: 5_000 });
       await expect(contactsPage.page.getByRole('button', { name: `All ${body.total}`, exact: true })).toBeVisible({ timeout: 5_000 });
+      /* Group chips count the whole workspace; items holds only the first page, so compare them only when it is the whole list. */
+      if (body.total !== body.items.length) return;
       for (const group of ['Customers', 'Internal', 'Counsel', 'Vendors']) {
         const n = body.items.filter((c: { group?: string }) => String(c.group).toLowerCase() === group.toLowerCase()).length;
         await expect(contactsPage.page.getByRole('button', { name: `${group} ${n}`, exact: true }), `${group} chip shows ${n}`).toBeVisible({ timeout: 5_000 });
