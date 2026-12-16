@@ -273,7 +273,7 @@ jobs:
           retention-days: 30
 
       # E-mail the report (after the upload, so a mail problem never loses it). Recipients: the
-      # repository variable BUG_REPORT_RECIPIENTS — comma separated, any number of addresses.
+      # repository owner (see BUG_REPORT_RECIPIENTS below) — comma separated, any number of addresses.
       # SMTP_* come from repository secrets.
       - uses: actions/setup-node@v4
         with:
@@ -282,7 +282,8 @@ jobs:
 
       - name: Send bug report by e-mail
         env:
-          BUG_REPORT_RECIPIENTS: ${{ vars.BUG_REPORT_RECIPIENTS || 'mokaddes.arman.2111@gmail.com' }}
+          # mokaddes-voicepro repo -> Arman + Syfuddhin; mokaddes-arman repo -> Arman only.
+          BUG_REPORT_RECIPIENTS: ${{ github.repository_owner == 'mokaddes-voicepro' && 'mokaddes.arman.2111@gmail.com,syfuddhin@businessvoicepro.com' || 'mokaddes.arman.2111@gmail.com' }}
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
           SMTP_SECURE: ${{ secrets.SMTP_SECURE }}
