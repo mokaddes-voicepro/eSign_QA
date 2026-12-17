@@ -14,6 +14,8 @@ export const API = {
   templates: '/api/proxy/templates',
   folders: '/api/proxy/folders',
   billingUsage: '/api/proxy/billing/usage',
+  notifications: '/api/proxy/notifications',
+  notificationPreferences: '/api/proxy/me/notification-preferences',
   webhooks: '/api/proxy/webhooks',
   webhookEventTypes: '/api/proxy/webhooks/event-types',
 } as const;

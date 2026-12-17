@@ -425,6 +425,13 @@ export const KNOWN_BUGS = {
     caseId: 'SESS-007',
     fixed: '2026-12-15',
   },
+  BUG52: {
+    id: 'BUG-52',
+    severity: 'S2',
+    summary: 'The account owner gets no notification e-mails: viewed, signed, completed and declined appear in the notifications centre, but no e-mail is sent although every event is switched on (e-mails to signers do arrive)',
+    expected: 'Each event switched on under Notifications & email is e-mailed to the account address, as that page says',
+    caseId: 'ACC-026',
+  },
 } as const satisfies Record<string, KnownBug>;
 
 /** Fixed folder used by the duplicate-name check, so runs do not create a new name each time. */

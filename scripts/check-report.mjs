@@ -37,7 +37,7 @@ if (fs.existsSync(statePath)) {
 } else {
   console.log(`::warning title=Report check::No storage state at ${statePath}; checking patterns only.`);
 }
-for (const name of ['ESIGN_PASSWORD', 'ESIGN_EMAIL']) {
+for (const name of ['ESIGN_PASSWORD', 'ESIGN_EMAIL', 'GMAIL_APP_PASSWORD']) {
   const v = process.env[name];
   if (v && v.length >= 6) secrets.push([name, v]);
 }

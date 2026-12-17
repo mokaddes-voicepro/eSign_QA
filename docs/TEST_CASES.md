@@ -238,6 +238,9 @@ Removed from the product on 20 Nov 2026 (sidebar entry gone; `/developer/*` redi
 | ACC-021 | Invite member validation | P2 | Negative | Admin | Invite member with empty e-mail | Next disabled; nothing sent | ✔ |
 | ACC-022 | Branding plan gate | P2 | Functional | Free plan | Open `/account/brand` | "Not included in the Free plan" + View plans; no theme can be added | ✔ |
 | ACC-023 | Stripe Connect for payments | P2 | Functional | Admin | Payments → choose business type → Connect Stripe | Redirects to Stripe onboarding; status returns connected | M |
+| ACC-024 | Notification per event | P1 | Functional | Sent envelopes | Recipient views, signs, completes; another declines | One notification for each event, listed in `/notifications` | ✔ `tests/notifications/email-notifications.spec.ts` (`chromium-account`, `@data`) |
+| ACC-025 | Signer e-mails | P1 | Functional | Sent envelopes | Read the signer's mailbox | "Signature requested" and "Completed" arrive, one each, not in Spam | ✔ same file |
+| ACC-026 | Notification e-mails to the account owner | P1 | Functional | Events switched on under Notifications & email | Trigger viewed, signed, completed, declined; read the owner's mailbox | One e-mail per event that is switched on | ✔ same file (**BUG-52**) |
 
 ## 13. Billing & plan (`BIL`)
 

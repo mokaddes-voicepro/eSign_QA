@@ -32,6 +32,7 @@ const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const LITERALS = [
   ['ESIGN_PASSWORD', '[redacted-password]'],
   ['ESIGN_EMAIL', '[redacted-email]'],
+  ['GMAIL_APP_PASSWORD', '[redacted-password]'],
 ]
   .map(([name, to]) => [process.env[name], to])
   .filter(([value]) => typeof value === 'string' && value.length >= 6)

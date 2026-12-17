@@ -49,6 +49,8 @@ const ACCOUNT_SPECS = [
   '**/flows/signing-defaults.flow.spec.ts',
   /* Duplicates the newest draft (the copy briefly becomes the most recent draft). */
   '**/flows/library-lifecycle.flow.spec.ts',
+  /* Sends two real envelopes and reads the notification e-mails (mailbox opened read-only). */
+  '**/notifications/email-notifications.spec.ts',
   '**/security/session.spec.ts',
   /* Sends a real envelope (one signature request) and voids/deletes it; creates an upload draft. */
   '**/security/envelope-security.spec.ts',

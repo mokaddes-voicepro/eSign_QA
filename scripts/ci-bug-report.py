@@ -115,7 +115,7 @@ def status_of(bug_id):
 
 
 # Why a bug has no result in this run: derived from the test sources and the Playwright config.
-ACCOUNT_RX = re.compile(r"performance/performance|billing/payments|documents/upload|flows/(guest|personalise|branding|signing-defaults|library-lifecycle)\.flow|security/(session|envelope-security|rate-limits)")
+ACCOUNT_RX = re.compile(r"performance/performance|billing/payments|documents/upload|notifications/email|flows/(guest|personalise|branding|signing-defaults|library-lifecycle)\.flow|security/(session|envelope-security|rate-limits)")
 TEST_LINES = {}
 for f in sorted((ROOT / "tests").rglob("*.ts")):
     for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):

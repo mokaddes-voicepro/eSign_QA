@@ -190,6 +190,9 @@ jobs:
       CARD_CVC: ${{ secrets.CARD_CVC }}
       CARD_NAME: ${{ secrets.CARD_NAME }}
       CARD_COUNTRY: ${{ secrets.CARD_COUNTRY }}
+      # Notification e-mails (ACC-025, ACC-026): the test account's mailbox, opened read-only.
+      GMAIL_USER: ${{ secrets.GMAIL_USER }}
+      GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/run-area

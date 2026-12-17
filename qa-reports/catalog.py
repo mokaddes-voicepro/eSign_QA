@@ -238,6 +238,9 @@ ACC-020|FUNC|Account|Organization field palette|Palette change reflected|I|flows
 ACC-021|FUNC|Account|Invite member validation|Next disabled when empty|I|account/settings.spec.*invite-member dialog requires|
 ACC-022|FUNC|Account|Branding plan gate|Not included in Free|I|flows/branding.flow.*ACC-022¦account/settings.spec.*branding is gated|Upgraded 23 Nov: Free → gate; paid → create theme, default, headline in preview, kept after reload, delete (chromium-account).
 ACC-023|INT|Account|Stripe Connect for payments|Redirect to Stripe|M||External onboarding (= INT-009).
+ACC-024|FUNC|Account|Notification per event|One notification per event|I|notifications/email-notifications.*ACC-024|New 17 Dec: two real envelopes (chromium-account).
+ACC-025|INT|Account|Signer e-mails|Request and completion e-mails arrive|I|notifications/email-notifications.*ACC-025|New 17 Dec: test mailbox read over IMAP, read-only.
+ACC-026|INT|Account|Notification e-mails to the account owner|One e-mail per event switched on|I|notifications/email-notifications.*ACC-026|New 17 Dec. Fails: BUG-52.
 BIL-001|FUNC|Billing|Billing page|Plan, usage, invoices|I|billing/billing.spec.*BIL-001|Upgraded 23 Nov: plan/status, seats, renewal and next-invoice dates vs billing API; next invoice = seats × price; invoice count = rows.
 BIL-002|FUNC|Billing|Plan catalogue & current plan pre-selected|Prices; Free pre-selected|I|ui/billing.ui.spec.*BUG-14|BUG-14.
 BIL-003|FUNC|Billing|Seats dialog cost preview|Preview|I|ui/billing.ui.spec.*(BIL-003¦BUG-40)|Upgraded 23 Nov: 1 and 3 seats — total, next invoice = current + n × price, prorated ≈ n × price × remaining/period. 60-seat default BUG-40.
@@ -260,7 +263,7 @@ UF-05|E2E|Guest|Deep link as guest returns after sign-in|Lands on /contacts|I|fl
 UF-06|E2E|Guest|Verify a signed document|Hash result|B||Needs completed envelope.
 UF-07|E2E|Guest|Sign out / session expiry|Back button cannot reopen|I|security/session.spec.*SESS-00[13]|New: SESS-001 (expiry) + SESS-003 (gated sign-out).
 UF-08|E2E|Shell|Find anything|Results; Enter opens|I|navigation/navigation.spec.*global search returns grouped results|
-UF-09|E2E|Shell|Notifications journey|Read state persists|B|account/settings.spec.*notifications centre|No notification exists, and none can be produced without sending an envelope (quota + recipient mailbox). Empty state and filters: ACC-017.
+UF-09|E2E|Shell|Notifications journey|Read state persists|B|account/settings.spec.*notifications centre|Notifications per event: ACC-024. Filters: ACC-017. Mark read is not automated.
 UF-10|E2E|Shell|Product tour|Skip closes|I|navigation/navigation.spec.*product tour|
 UF-11|E2E|Shell|Personalise (theme, sidebar)|Persist|I|flows/personalise.flow.*UF-11|Theme (account-wide) and sidebar fold persist after reload; both restored.
 UF-12|E2E|Documents|Upload → draft|Draft created|I|documents/upload.spec|Quota-aware upload journey.

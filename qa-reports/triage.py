@@ -351,6 +351,12 @@ BUGS += [
      "expected": "The recipient is named after the contact.",
      "actual": "name = 'Qa Contact Recipient Check' (from qa.contact.recipient-check@example.com).",
      "environment": ENV_CHROMIUM + " (Team plan)", "found": "Partial-coverage upgrade 23 Nov 2026", "remarks": "Reproduction: tests/documents/builder-behaviour.spec.ts (BUG-47, @data; removes the recipient)."},
+    {"id": "BUG-52", "module": "Notifications", "category": "Functional", "severity": "Critical", "priority": "High", "new": True,
+     "description": "The account owner gets no notification e-mails. Document viewed, recipient signed, document completed and document declined all appear in the notifications centre, but no e-mail is sent, although every one of these events is switched on.",
+     "steps": "1. Account > Notifications & email: check that the events are on and the account e-mail is right.\n2. Send an envelope; as the recipient, open and sign it. Send another and decline it.\n3. Open /notifications: the events are listed.\n4. Check the account owner's mailbox, including Spam.",
+     "expected": "One e-mail per event to the account address. The page says: 'Each event you switch on is emailed to you'.",
+     "actual": "No e-mail to the owner for any event (17 Dec 2026), and none in the mailbox's history. The same mailbox receives the signer's 'Signature requested' and 'Completed' e-mails within seconds, and the owner address did receive 'Welcome to eSignPro' on 13 Nov, so mail delivery itself works.",
+     "environment": ENV_CHROMIUM + " (Team plan)", "found": "Notification e-mail check 17 Dec 2026", "remarks": "Reproduction: tests/notifications/email-notifications.spec.ts (ACC-026, @data; sends two envelopes and deletes them)."},
 ]
 
 # Defects no longer reproduced: date first seen fixed + evidence. Mirrors `fixed` in
