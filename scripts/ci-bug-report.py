@@ -10,11 +10,13 @@ reproduction test, never from an older run:
 
   Open         reproduction test fails   (defect still present)
   Regression   fails again after the bug was recorded as fixed (src/helpers/bugs.ts `fixed`)
-  Fixed        reproduction test passes (not yet recorded as fixed: update bugs.ts)
+  Fixed        reproduction test was expected to fail and passed (not yet recorded: update bugs.ts)
   Verified fixed  passes and already recorded as fixed
-  Not run      no result in this run; the report says why (@data write test, account journey,
-               no automated test, or the area produced no report)
+  Not run      no conclusive result in this run; the report says why (@data write test, account
+               journey, no automated test, the area produced no report, or the test passed where
+               the bug is not expected to show, see INCONCLUSIVE)
 
+Bugs found fixed come first in the report, in their own section and sheet ("Fixed bugs").
 Failures that are not bug reproductions are listed separately ("Other failures").
 Writes QA_Bug_Report_CI.xlsx and QA_Bug_Report_CI.md.
 """
@@ -104,7 +106,12 @@ def status_of(bug_id):
         return "Not run"
     if "open" in states:
         return "Regression" if fixed else "Open"
-    return "Verified fixed" if fixed else "Fixed"
+    if fixed:
+        return "Verified fixed"
+    # CI runs with KNOWN_BUGS=expect-fail: a bug that is really gone shows as an UNEXPECTED pass
+    # (status "failed", not reproduced). An ordinary pass means the test did not expect the bug
+    # there (another browser, intermittent defect), so it proves nothing.
+    return "Fixed" if any(t["status"] == "failed" and t["bug"]["state"] == "not reproduced" for t in ts) else "Not run"
 
 
 # Why a bug has no result in this run: derived from the test sources and the Playwright config.
@@ -124,7 +131,15 @@ NEEDS_PAYMENT = {
 }
 
 
+INCONCLUSIVE = {
+    "BUG-16": "Intermittent: did not appear this time, which does not prove it is fixed.",
+    "BUG-28": "Safari (WebKit) only: this run checked it in Chromium, where it always worked. Retest in Safari.",
+}
+
+
 def why_not_run(bug_id):
+    if by_bug.get(bug_id) and any(t["bug"]["state"] == "not reproduced" for t in by_bug[bug_id]):
+        return INCONCLUSIVE.get(bug_id, "Its test passed, but was not expected to fail here: not proof of a fix.")
     if bug_id in NEEDS_PAYMENT:
         return NEEDS_PAYMENT[bug_id]
     src = TEST_LINES.get(bug_id)
@@ -155,6 +170,8 @@ for bid in ids:
         "actual": reg.get("actual", ""), "environment": reg.get("environment", ""),
         "evidence": ev or "no reproduction test in this run (opt-in / account-wide spec)", "error": err,
         "last_known": reg.get("status", ""),
+        "fixed_on": (next((t["bug"]["fixed"] for t in ts if t["bug"].get("fixed")), "") if st == "Verified fixed"
+                     else str(meta.get("runDate") or "")[:10] if st == "Fixed" else ""),
         "why_not": why_not_run(bid) if st == "Not run" else (reg.get("remarks", "") if st == "Closed" else ""),
     })
 rows.sort(key=lambda r: (STATUS_ORDER.index(r["status"]), SEV_ORDER.index(r["severity"]) if r["severity"] in SEV_ORDER else 9, r["id"]))
@@ -174,6 +191,8 @@ for t in tests:
 others.sort(key=lambda r: (r["kind"], r["area"], r["test"]))
 
 counts = Counter(r["status"] for r in rows)
+newly_fixed = [r for r in rows if r["status"] == "Fixed"]
+still_fixed = [r for r in rows if r["status"] == "Verified fixed"]
 totals = Counter(t["status"] for t in tests)
 
 # ------------------------------------------------------------------------ xlsx
@@ -226,6 +245,10 @@ sheet(wb, "Bugs", ["Bug ID", "Status (this run)", "Severity", "Priority", "Modul
       [[r["id"], r["status"], r["severity"], r["priority"], r["module"], r["category"], r["summary"], r["steps"],
         r["expected"], r["actual"], r["environment"], r["evidence"], r["error"], r["last_known"], r["why_not"]] for r in rows],
       [9, 16, 10, 9, 12, 18, 44, 46, 34, 38, 26, 44, 50, 18, 46], status_col=1)
+sheet(wb, "Fixed bugs", ["Bug ID", "Result in this run", "First seen fixed", "Severity", "Module", "Issue description", "Evidence (this run)"],
+      [[r["id"], "Found fixed" if r["status"] == "Fixed" else "Fixed earlier, still working", r["fixed_on"], r["severity"],
+        r["module"], r["summary"], r["evidence"]] for r in newly_fixed + still_fixed],
+      [9, 26, 16, 10, 14, 60, 60])
 sheet(wb, "Other failures", ["Area", "Test", "File", "Project", "Result", "Retries", "Kind", "Error"],
       [[o["area"], o["test"], o["file"], o["project"], o["status"], o["retries"], o["kind"], o["error"]] for o in others],
       [14, 60, 40, 16, 9, 8, 30, 80])
@@ -237,6 +260,14 @@ if run_url:
     md.append(f"Run: {run_url}  ")
 md += [f"Areas: {', '.join(areas_found)}" + (f" · **missing: {', '.join(missing)}**" if missing else ""), "",
        "| Status | Bugs |", "|---|---|"] + [f"| {s} | {counts.get(s, 0)} |" for s in STATUS_ORDER] + [""]
+md += [f"## Open bugs found FIXED in this run ({len(newly_fixed)})", ""]
+if newly_fixed:
+    md += ["| Bug | Severity | Module | Summary |", "|---|---|---|---|"]
+    md += [f"| {r['id']} | {r['severity']} | {r['module']} | {r['summary'][:110]} |" for r in newly_fixed]
+    md += ["", "QA: record the date in src/helpers/bugs.ts. Until then the test job shows red, because the bug was expected to fail."]
+else:
+    md.append("None: every open bug that was checked is still present.")
+md.append("")
 for s in ("Regression", "Open"):
     sel = [r for r in rows if r["status"] == s]
     if sel:
@@ -244,14 +275,14 @@ for s in ("Regression", "Open"):
         md += [f"| {r['id']} | {r['severity']} | {r['module']} | {r['summary'][:110]} |" for r in sel] + [""]
 nr = [r for r in rows if r["status"] == "Not run"]
 if nr:
-    md += [f"## Not checked by this run ({len(nr)}): status unknown, not 'fixed'", "", "| Bug | Severity | Why not run |", "|---|---|---|"]
+    md += [f"## Not confirmed by this run ({len(nr)}): status unknown, not 'fixed'", "", "| Bug | Severity | Why not run |", "|---|---|---|"]
     md += [f"| {r['id']} | {r['severity']} | {r['why_not']} |" for r in nr] + [""]
 cl = [r for r in rows if r["status"] == "Closed"]
 if cl:
     md += [f"## Closed — feature removed ({len(cl)})", ""] + [f"- {r['id']}: {r['why_not']}" for r in cl] + [""]
-fx = [r for r in rows if r["status"] == "Fixed"]
-if fx:
-    md += [f"## Fixed — record the date in src/helpers/bugs.ts ({len(fx)})", "", ", ".join(r["id"] for r in fx), ""]
+if still_fixed:
+    md += [f"## Fixed earlier and still working ({len(still_fixed)})", "", "| Bug | First seen fixed | Module | Summary |", "|---|---|---|---|"]
+    md += [f"| {r['id']} | {r['fixed_on']} | {r['module']} | {r['summary'][:110]} |" for r in still_fixed] + [""]
 nt = [o for o in others if o["kind"] == "Needs triage"]
 md += [f"## Other failures needing triage ({len(nt)})", ""]
 md += [f"- **{o['area']}** · {o['test']} — `{o['error'][:140]}`" for o in nt[:40]] or ["None."]
