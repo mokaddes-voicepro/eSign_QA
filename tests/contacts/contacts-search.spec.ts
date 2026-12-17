@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../src/fixtures/test';
-import { requireData, requireEnv } from '../../src/helpers/precondition';
-import { API } from '../../src/helpers/api';
+import { requireData } from '../../src/helpers/precondition';
+import { fetchAllContacts } from '../../src/helpers/contacts';
 
 /*
  * Contacts list search and group chips (CON-009, CON-010) — checked against the
@@ -28,14 +28,17 @@ async function searchContacts(page: Page, term: string, expectedShown: number, t
 
 test.describe('Contacts · search & group filters', () => {
   let contacts: Contact[] = [];
-  /* The API is paginated (50 a page): the heading and chips show workspace-wide figures. */
   let total = 0;
 
-  test.beforeEach(async ({ request, contactsPage }) => {
-    const body = await (await request.get(API.contacts)).json();
-    contacts = body.items;
-    total = body.total ?? contacts.length;
-    await contactsPage.goto();
+  test.beforeEach(async ({ request, contactsPage, page }) => {
+    /* Other tests (@data) add contacts in parallel: read the API and load the page until both
+       describe the same address book. The page then filters that loaded list client-side. */
+    await expect(async () => {
+      contacts = await fetchAllContacts<Contact>(request);
+      total = contacts.length;
+      await contactsPage.goto();
+      await expect(heading(page, total, total)).toBeVisible({ timeout: 5_000 });
+    }, 'The address book never matched the contacts API').toPass({ timeout: 60_000 });
   });
 
   test('CON-009 searching by name lists only matching contacts @regression', async ({ page }) => {
@@ -66,8 +69,7 @@ test.describe('Contacts · search & group filters', () => {
     for (const group of ['Customers', 'Vendors', 'Internal']) {
       const expected = contacts.filter((c) => String(c.group).toLowerCase() === group.toLowerCase()).length;
       const chip = chips.getByRole('button', { name: new RegExp(`^${group} \\d+$`) });
-      /* Chip counts are workspace-wide: comparable with the loaded items only when they all fit on one page. */
-      if (total === contacts.length) await expect(chip).toHaveText(new RegExp(`${group}\\s*${expected}`));
+      await expect(chip).toHaveText(new RegExp(`${group}\\s*${expected}`));
       await expect(async () => {
         if ((await chip.getAttribute('aria-pressed')) !== 'true') await chip.click();
         await expect(chip).toHaveAttribute('aria-pressed', 'true', { timeout: 3_000 });

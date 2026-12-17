@@ -1,6 +1,7 @@
 import { test, expect } from '../../src/fixtures/test';
 import { requireData, requireEnv } from '../../src/helpers/precondition';
 import { API } from '../../src/helpers/api';
+import { fetchAllContacts } from '../../src/helpers/contacts';
 
 /*
  * Integration: what the UI shows must agree with what the backend returns.
@@ -43,10 +44,11 @@ test.describe('Integration · UI ↔ API consistency', () => {
       await contactsPage.goto();
       await expect(contactsPage.page.getByRole('heading', { name: `Address book (${body.total} of ${body.total})` })).toBeVisible({ timeout: 5_000 });
       await expect(contactsPage.page.getByRole('button', { name: `All ${body.total}`, exact: true })).toBeVisible({ timeout: 5_000 });
-      /* Group chips count the whole workspace; items holds only the first page, so compare them only when it is the whole list. */
-      if (body.total !== body.items.length) return;
+      /* Group chips count the whole workspace; `body.items` is only the first page of it. */
+      const all = await fetchAllContacts<{ group?: string }>(request);
+      expect(all.length, 'contacts were added while reading the API').toBe(body.total);
       for (const group of ['Customers', 'Internal', 'Counsel', 'Vendors']) {
-        const n = body.items.filter((c: { group?: string }) => String(c.group).toLowerCase() === group.toLowerCase()).length;
+        const n = all.filter((c) => String(c.group).toLowerCase() === group.toLowerCase()).length;
         await expect(contactsPage.page.getByRole('button', { name: `${group} ${n}`, exact: true }), `${group} chip shows ${n}`).toBeVisible({ timeout: 5_000 });
       }
     }, 'Address-book counts never matched the contacts API').toPass({ timeout: 60_000 });

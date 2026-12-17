@@ -1,13 +1,23 @@
 import { test, expect } from '../../src/fixtures/test';
 import { clickUntilVisible, waitForHydration } from '../../src/helpers/wait';
+import { API } from '../../src/helpers/api';
 
 /** UF-39 — a user edits their profile, sees it persist, and the change is reverted. */
 test.describe('Flow · Account profile', () => {
   test('UF-39 time zone change saves, persists and reverts @flow', async ({ profilePage, page }) => {
-    await profilePage.goto();
     const field = profilePage.timeZoneSelect;
+    const savedZone = async (): Promise<string> => (await (await page.request.get(API.me)).json()).timezone ?? '';
+    /* While the page hydrates React can replace the form (for a moment there are two "Time zone"
+       fields, then one empty one) before the saved value is filled in. Use the field only once it
+       is alone and shows the value the API has. */
+    const open = async (expected: string) => {
+      await profilePage.goto();
+      await expect(field).toHaveCount(1);
+      await expect(field).toHaveValue(expected);
+    };
+    const original = await savedZone();
+    await open(original);
     const isSelect = (await field.evaluate((el) => el.tagName)) === 'SELECT';
-    const original = await field.inputValue();
     const next = original === 'Europe/London' ? 'America/New_York' : 'Europe/London';
 
     const setValue = async (value: string) => {
@@ -35,16 +45,18 @@ test.describe('Flow · Account profile', () => {
       });
 
       await test.step('value persists after reload', async () => {
-        await page.reload({ waitUntil: 'domcontentloaded' });
-        await expect(profilePage.heading).toBeVisible();
-        await expect(field).toHaveValue(next);
+        await expect.poll(savedZone, { message: 'time zone was not saved' }).toBe(next);
+        await open(next);
       });
     } finally {
       await test.step('revert', async () => {
-        if ((await field.inputValue()) !== original) {
+        const current = await savedZone();
+        if (current !== original) {
+          await open(current);
           await setValue(original);
           await profilePage.saveButton.click();
           await expect(profilePage.saveButton).toBeDisabled({ timeout: 10_000 });
+          await expect.poll(savedZone, { message: 'time zone was not reverted' }).toBe(original);
         }
       });
     }

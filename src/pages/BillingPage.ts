@@ -50,16 +50,28 @@ export class BillingPage extends BasePage {
   /**
    * Stripe Embedded Checkout (setup mode) is an iframe inside the dialog. Its card
    * accordion button is visually covered by its own label, so the label is clicked.
+   *
+   * Reopening the dialog can leave several checkout frames on the page, only one of which
+   * renders the form (seen 17 Dec 2026). So pick the frame that SHOWS the card option,
+   * never simply the first one.
    */
   async checkoutFrame(): Promise<Frame> {
     let frame: Frame | undefined;
     await expect
-      .poll(() => (frame = this.page.frames().find((f) => /embedded-checkout-inner/.test(f.url()))) !== undefined, {
-        message: 'Stripe Checkout did not load inside the payment dialog',
-        timeout: 30_000,
-      })
-      .toBe(true);
-    await expect(frame!.locator('#payment-method-label-card, #cardNumber').first(), 'Stripe Checkout shows no card option').toBeVisible({ timeout: 30_000 });
+      .poll(
+        async () => {
+          const frames = this.page.frames().filter((f) => /embedded-checkout-inner/.test(f.url()));
+          for (const f of frames) {
+            if (await f.locator('#payment-method-label-card, #cardNumber').first().isVisible().catch(() => false)) {
+              frame = f;
+              return 'card option shown';
+            }
+          }
+          return frames.length ? 'loaded without a card option' : 'not loaded';
+        },
+        { message: 'Stripe Checkout inside the payment dialog', timeout: 60_000 },
+      )
+      .toBe('card option shown');
     return frame!;
   }
 
@@ -100,7 +112,12 @@ export class BillingPage extends BasePage {
         .allInnerTexts()
         .then((t) => t.map((x) => x.trim()).filter(Boolean).slice(0, 3))
         .catch(() => [] as string[]);
-      const captcha = this.page.frames().some((f) => /hcaptcha.*challenge|challenge.*hcaptcha/i.test(f.url()));
+      /* Stripe always adds a hidden hCaptcha "challenge" frame: only one on screen is a real challenge. */
+      let captcha = false;
+      for (const f of this.page.frames().filter((x) => /hcaptcha.*challenge/i.test(x.url()))) {
+        const el = await f.frameElement().catch(() => null);
+        if (await el?.isVisible().catch(() => false)) captcha = true;
+      }
       throw new Error(
         `Stripe did not accept the card (the payment dialog stayed open). ` +
           (reasons.length ? `Stripe says: ${reasons.join(' | ')}` : captcha ? 'Stripe showed an hCaptcha challenge (anti-bot), which automation cannot solve.' : 'No error was shown in the checkout.'),

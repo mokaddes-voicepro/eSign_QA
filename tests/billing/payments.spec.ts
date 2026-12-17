@@ -2,6 +2,7 @@ import { test, expect } from '../../src/fixtures/test';
 import { API } from '../../src/helpers/api';
 import { requireEnv, requireData } from '../../src/helpers/precondition';
 import { KNOWN_BUGS, bugCheckpoint } from '../../src/helpers/bugs';
+import type { BillingPage } from '../../src/pages/BillingPage';
 
 /*
  * Subscription payments through Stripe — STRIPE TEST MODE ONLY.
@@ -23,39 +24,41 @@ const card = () => ({
 /* Stripe's Visa field keeps 16 digits; the saved card shows the last four of those. */
 const last4 = (n: string) => n.replace(/\D/g, '').slice(0, 16).slice(-4);
 
+/** Opens "Add payment method" and stops unless the checkout is in Stripe TEST mode. */
+async function openTestModeCheckout(billingPage: BillingPage): Promise<void> {
+  await billingPage.openAddPaymentMethod();
+  await expect(
+    billingPage.paymentDialog.getByText(/Stripe test mode/i),
+    'Stripe is not in test mode — refusing to enter card details',
+  ).toBeVisible();
+}
+
+/** The same guard for tests that pay elsewhere: closes the dialog once Stripe has finished loading. */
+async function requireStripeTestMode(billingPage: BillingPage): Promise<void> {
+  await openTestModeCheckout(billingPage);
+  await billingPage.checkoutFrame();
+  await billingPage.page.keyboard.press('Escape');
+  await expect(billingPage.paymentDialog).toBeHidden();
+}
+
 test.describe('Billing · payments (Stripe test mode) @payment', () => {
   /* No serial mode: a failure must never stop (skip) the next case. Ordering and
      isolation come from the single-worker `chromium-account` project. */
 
   test.beforeEach(async ({ billingPage }) => {
     await billingPage.goto();
-    /* Guard: never enter a card unless the checkout is in Stripe TEST mode. */
-    await billingPage.openAddPaymentMethod();
-    await expect(
-      billingPage.paymentDialog.getByText(/Stripe test mode/i),
-      'Stripe is not in test mode — refusing to enter card details',
-    ).toBeVisible();
-    await billingPage.page.keyboard.press('Escape');
-    await expect(billingPage.paymentDialog).toBeHidden();
   });
 
   test('BIL-004 adds a card through Stripe Checkout and lists it as a payment method', async ({ billingPage, page }) => {
+    test.setTimeout(240_000); /* Stripe load + save + webhook, each with its own limit */
     const c = card();
     const cardsBefore = await billingPage.paymentMethods.getByText(/•••• •••• •••• \d{4}/).count();
 
-    const addCard = async () => {
-      await billingPage.openAddPaymentMethod();
-      await billingPage.fillCard(c);
-      await billingPage.submitCard();
-    };
-    /* Stripe's invisible hCaptcha sometimes challenges the first attempt from a CI runner
-       (never solved or bypassed). A person would close the dialog and try again once; so do we. */
-    await addCard().catch(async (e: Error) => {
-      if (!/hCaptcha/i.test(e.message)) throw e;
-      test.info().annotations.push({ type: 'observed', description: 'Stripe challenged the first attempt with hCaptcha; the dialog was reopened once' });
-      await page.reload({ waitUntil: 'domcontentloaded' });
-      await addCard();
-    });
+    /* Open the dialog ONCE and use it. Closing it while Stripe loads and reopening it (as this
+       test used to) can leave dead checkout frames behind. */
+    await openTestModeCheckout(billingPage);
+    await billingPage.fillCard(c);
+    await billingPage.submitCard();
 
     /* The card reaches the app through Stripe's webhook, so it appears after a short delay. */
     await expect(async () => {
@@ -67,6 +70,7 @@ test.describe('Billing · payments (Stripe test mode) @payment', () => {
   });
 
   test('BIL-012 change-plan preview prorates the price over the rest of the billing period', async ({ billingPage, request }) => {
+    await requireStripeTestMode(billingPage);
     /* Per-seat monthly prices (pricing page). Preview the next plan up from the current one. */
     const PRICE: Record<string, number> = { free: 0, team: 12, business: 28 };
     const usage = await (await request.get(API.billingUsage)).json();
@@ -119,6 +123,7 @@ test.describe('Billing · payments (Stripe test mode) @payment', () => {
    */
   test('BIL-007 plan lifecycle: upgrade is charged, downgrade is scheduled and can be cancelled', async ({ billingPage, page }) => {
     test.setTimeout(300_000); /* Stripe round-trips + webhooks */
+    await requireStripeTestMode(billingPage);
     const usage = async () => (await page.request.get(API.billingUsage)).json();
 
     if ((await billingPage.planCode()) === 'free') {

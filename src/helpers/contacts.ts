@@ -1,12 +1,24 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { API } from './api';
 import type { ContactsPage, ContactInput } from '../pages/ContactsPage';
 
 export type ApiContact = { id: string; name: string; email: string; title: string | null };
 
+/** Every contact in the workspace. The API returns 50 a page by default, so read it page by page. */
+export async function fetchAllContacts<T = ApiContact>(request: APIRequestContext): Promise<T[]> {
+  const limit = 200;
+  const all: T[] = [];
+  for (;;) {
+    const response = await request.get(`${API.contacts}?limit=${limit}&offset=${all.length}`);
+    expect(response.status(), 'contacts API').toBe(200);
+    const { items, total } = (await response.json()) as { items: T[]; total: number };
+    all.push(...items);
+    if (items.length === 0 || all.length >= total) return all;
+  }
+}
+
 export async function listContacts(page: Page): Promise<ApiContact[]> {
-  const body = await (await page.request.get(API.contacts)).json();
-  return Array.isArray(body) ? body : body.items ?? body.data ?? body.contacts;
+  return fetchAllContacts(page.request);
 }
 
 /**
